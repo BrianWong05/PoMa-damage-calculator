@@ -1,0 +1,65 @@
+/* Hallmark tokens · 傷害計算頁（calc.html）
+ * theme: custom · vibe: "淺藍紙、圓體字、藍綠重點色" · axes: light / rounded-sans / cool
+ * 頁面樣式只用這裡的名稱，不直接寫顏色、字體的值。 */
+:root {
+  /* 顏色 */
+  --color-paper: oklch(96% 0.014 215);      /* 頁面底色 */
+  --color-card: oklch(99% 0.005 215);       /* 卡片 */
+  --color-fill: oklch(92.5% 0.02 215);      /* 標籤、按下去的底 */
+  --color-rule: oklch(86% 0.022 215);       /* 框線 */
+  --color-muted: oklch(47% 0.03 225);       /* 次要文字 */
+  --color-ink: oklch(25% 0.035 235);        /* 主要文字 */
+  --color-accent: oklch(50% 0.11 205);      /* 唯一的重點色 */
+  --color-accent-ink: oklch(99% 0.005 215); /* 重點色上面的字 */
+  --color-focus: oklch(45% 0.12 205);       /* 鍵盤焦點框 */
+  --color-warn: oklch(46% 0.11 55);         /* 注意、算不出來 */
+  --color-shadow: oklch(25% 0.035 235 / 0.1);
+
+  /* 石盤格子的種類（顏色照遊戲裡的分法） */
+  --hex-stat: oklch(60% 0.13 258);          /* 能力值 */
+  --hex-power: oklch(62% 0.14 150);         /* 招式威力 */
+  --hex-move: oklch(60% 0.16 28);           /* 招式效果 */
+  --hex-passive: oklch(74% 0.14 92);        /* 被動技能 */
+  --hex-sync: oklch(56% 0.15 305);          /* 拍組招式威力 */
+  --hex-max: oklch(64% 0.16 350);           /* 極巨招式威力 */
+  --hex-learn: oklch(66% 0.14 60);          /* 學習招式 */
+
+  /* 字體：標題和數字用圓體，內文用黑體 */
+  --font-display: "Huninn", "Noto Sans TC", "PingFang TC", sans-serif;
+  --font-body: "Noto Sans TC", "PingFang TC", sans-serif;
+
+  /* 字級 */
+  --text-2xs: .6875rem;                     /* 石盤格子裡的字 */
+  --text-xs: .75rem;
+  --text-sm: .8125rem;
+  --text-md: .9375rem;
+  --text-base: 1rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.375rem;
+  --text-display: clamp(1.5rem, 2vw + 1.1rem, 2.125rem);
+  --text-num: clamp(.8rem, 4vw, 1.125rem);         /* 三欄並排的傷害數字 */
+  --text-num-l: clamp(.9375rem, 4.4vw, 1.375rem);  /* 底部累計的數字 */
+
+  /* 間距：4pt */
+  --space-4xs: .125rem;
+  --space-3xs: .25rem;
+  --space-2xs: .5rem;
+  --space-xs: .75rem;
+  --space-sm: 1rem;
+  --space-md: 1.5rem;
+  --space-lg: 2rem;
+  --space-xl: 3rem;
+
+  /* 圓角 */
+  --radius-pill: 999px;
+  --radius-row: .875rem;
+  --radius-card: 1.25rem;
+
+  /* 動態 */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-short: 120ms;
+
+  /* 控制項高度：手指操作時加高 */
+  --ctl-h: 2.5rem;
+}
+@media (pointer: coarse) { :root { --ctl-h: 2.75rem; } }
