@@ -1,0 +1,179 @@
+/* 傷害計算頁（calc.html）的計算層：隊伍＋對手＋開場狀態＋一串行動 → 引擎逐筆執行 → 每筆的結果和每隻對手的累計。
+ * 沒有 DOM，瀏覽器和 node 都能用。計算全部交給 engine.js（createBattle、act），這裡只負責接線。
+ * 這是傷害計算，不是對戰模擬：時間不走、計量槽不用等、對手不會自己行動。
+ * 前面行動帶來的能力、狀態、場地變化會留到後面；有時間長度的效果（領域、鬥陣、畏縮…）不會自己結束。 */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory;
+  else root.CalcModel = factory(root.GymEngine);
+})(typeof self !== 'undefined' ? self : this, function (E) {
+  'use strict';
+
+  const POS = ['left', 'center', 'right'];
+  const GROUP_ZH = { move: '招式', buddy: '同步招式', trainer: '訓練家招式', item: '道具', sync: '拍組招式', max: '極巨化招式' };
+  // 鬥陣：每個地區各有物理、特殊、防禦三種，強度看隊伍裡有這個地區標籤的拍組數。
+  // key 跟拍組資料一樣是「地區_種類」：同一個 key 後放的取代先放的，不同 key（含同類不同地區）同時存在、倍率相乘
+  const REGIONS = [['kanto', '關都'], ['johto', '城都'], ['hoenn', '豐緣'], ['sinnoh', '神奧'], ['unova', '合眾'], ['kalos', '卡洛斯'], ['alola', '阿羅拉'], ['galar', '伽勒爾'], ['paldea', '帕底亞'], ['pasio', '帕希歐']];
+  const CIRCLE_CAT = { phys: '物理', spec: '特殊', def: '防禦' };
+  const WEATHER = { none: '無', sunny: '晴天', 'sunny+ex': 'EX 晴天', rain: '下雨', 'rain+ex': 'EX 下雨', sandstorm: '沙暴', hail: '冰雹' };
+  const TERRAIN = { none: '無', electric: '電氣場地', 'electric+ex': 'EX 電氣場地', grass: '青草場地', 'grass+ex': 'EX 青草場地', psychic: '精神場地', 'psychic+ex': 'EX 精神場地' };
+
+  // 這一格拍組能排進清單的行動
+  function actionsOf(u) {
+    const out = u.moves.map(m => ({ key: 'm' + m.id, kind: 'move', moveId: m.id, move: m }));
+    if (u.sync) out.push({ key: 'sync', kind: 'sync', move: u.sync });
+    if (u.max) out.push({ key: 'max', kind: 'max', move: u.max });
+    const strike = (u.slot.ex6 && /^strike/.test(u.role)) || (u.slot.exRole && /^strike/.test(u.exRole || ''));
+    return out.map(o => {
+      const attack = o.move.cat === 'phys' || o.move.cat === 'spec';
+      const all = o.move.target === 'oppAll' || (o.kind === 'max' && u.passives.some(p => p.maxTargetsAll)) || (o.kind === 'sync' && strike);
+      return { ...o, name: o.move.name, group: GROUP_ZH[o.move.group] || '招式', attack, canMiss: attack && o.kind === 'move' && o.move.acc > 0, pickFoe: o.move.target === 'opp1' && !all, pickAlly: o.move.target === 'ally1' };
+    });
+  }
+
+  // 隊伍會打出哪些屬性、物理還是特殊：決定對手和我方卡片上要列哪些欄位
+  function profileOf(units) {
+    const types = [], cats = [];
+    for (const u of units) {
+      if (!u) continue;
+      for (const o of actionsOf(u)) {
+        if (!o.attack) continue;
+        if (!cats.includes(o.move.cat)) cats.push(o.move.cat);
+        const t = o.move.type || u.pair.type;
+        if (t && !types.includes(t)) types.push(t);
+      }
+    }
+    return { types, cats };
+  }
+
+  const set = (v, apply) => { if (v != null && v !== '') apply(v); };
+  // 引擎和拍組資料裡的說明是寫給對戰模擬器的：這一頁不算計量槽，只講計量槽的那幾行不列；「模擬」的說法換掉
+  const plain = list => (list || []).filter(t => !/計量槽/.test(t.replace(/^［[^］]*］/, '')))
+    .map(t => t.replace(/模擬當作/g, '這裡當作').replace(/未模擬/g, '這裡不算'));
+
+  /* ctx = {
+   *   gym, pairs, team, leader, round, tickets, cheer, ruleSet, config,
+   *   rules:  [ 'A', 'N', 'S', … ]（引擎 RULE_ZH 的代碼；沒填就照這一輪的規則）,
+   *   foes:   { left|center|right: { present, hpPct, def, spd, rebuff:{屬性:階}, brkPhys, brkSpec, status } },
+   *   allies: [ { atk, spa } ×3 ],
+   *   field:  { syncBuff, weather, terrain, oppPhysDR, oppSpecDR, zone:'none'|'屬性'|'屬性+ex', circles:[ { region:'伽勒爾', cat:'phys'|'spec'|'def', level:1..3 } ] },
+   *   actions:[ { slot, key, target, ally, crit:'1'|'0', miss?:true, boosts?:{phys, spec, sync, seNext} } ],
+   *   miss＝這一招沒命中（只對 canMiss 的招式有效）。
+   *   boosts 只覆寫這一招適用的出招前狀態，未指定就延用引擎累積的值。
+   * }
+   * foes／allies／field 裡沒填（null）的欄位照開場狀態，含首次上場時的被動。 */
+  function run(ctx) {
+    const foesIn = ctx.foes || {}, alliesIn = ctx.allies || [], fieldIn = ctx.field || {};
+    const enemyStart = {};
+    for (const p of POS) {
+      const f = foesIn[p] || {};
+      enemyStart[p] = { hpPct: f.present === false ? 0 : (f.hpPct == null ? 100 : f.hpPct), stages: { def: 0, spd: 0 }, status: [] };
+    }
+    // 對手不自己行動：引擎的「我方每 N 次行動，對手行動一次」設成 N＝Infinity，永遠輪不到
+    const st = E.createBattle({
+      gym: ctx.gym, leader: ctx.leader, round: ctx.round, tickets: ctx.tickets, cheer: ctx.cheer, ruleSet: ctx.ruleSet,
+      team: ctx.team, pairs: ctx.pairs, config: { ...(ctx.config || {}), damageRoll: 'min', enemyMode: 'actions', enemyEvery: Infinity }, enemyStart,
+    });
+    // 時間不走、計量槽用不完：每次引擎動過之後都撥回去
+    const still = () => { st.t = 0; st.gauge = st.gaugeMax = Infinity; };
+    still();
+    const profile = profileOf(st.units);
+
+    // 開場狀態（還沒套用手動調整）：畫面上的預設值
+    const fieldValue = (effect, key) => effect ? effect[key] + (effect.ex ? '+ex' : '') : 'none';
+    const base = {
+      rules: [...st.rules],
+      syncBuff: st.syncBuff,
+      zone: fieldValue(st.field.zone, 'type'),
+      weather: fieldValue(st.field.weather, 'key'),
+      terrain: fieldValue(st.field.terrain, 'type'),
+      oppPhysDR: st.field.oppPhysDR, oppSpecDR: st.field.oppSpecDR,
+      circles: Object.values(st.field.circles).map(c => ({ region: c.tag, cat: c.cat, level: Math.min(3, c.level || 1) })),
+      allies: st.units.map(u => u && { atk: u.stages.atk, spa: u.stages.spa, upPhys: u.upNext.phys, upSpec: u.upNext.spec, upSync: u.upNext.sync, seNext: u.seNext }),
+      foes: Object.fromEntries(POS.map(p => {
+        const e = st.enemies[p];
+        return [p, { def: e.stages.def || 0, spd: e.stages.spd || 0, rebuff: { ...e.rebuff }, brkPhys: e.brk.phys > 0, brkSpec: e.brk.spec > 0, status: Object.keys(e.status)[0] || '' }];
+      })),
+    };
+
+    // 手動調整
+    if (Array.isArray(ctx.rules)) st.rules = new Set(ctx.rules);
+    st.units.forEach((u, i) => {
+      const a = alliesIn[i] || {};
+      if (!u) return;
+      set(a.atk, v => { u.stages.atk = v; }); set(a.spa, v => { u.stages.spa = v; });
+      // 舊存檔的起始增強仍然先套用，後續隊友給的階數才能照原本順序累加。
+      set(a.upPhys, v => { u.upNext.phys = v; }); set(a.upSpec, v => { u.upNext.spec = v; }); set(a.upSync, v => { u.upNext.sync = v; });
+      if (typeof a.seNext === 'boolean') u.seNext = a.seNext;
+    });
+    set(fieldIn.syncBuff, v => { st.syncBuff = v; });
+    set(fieldIn.zone, v => { st.field.zone = v === 'none' ? null : { type: v.replace('+ex', ''), ex: /\+ex$/.test(v), until: Infinity }; });
+    for (const [field, key, choices] of [['weather', 'key', WEATHER], ['terrain', 'type', TERRAIN]]) {
+      const value = fieldIn[field];
+      if (typeof value !== 'string' || !Object.hasOwn(choices, value)) continue;
+      const [name, ex] = value.split('+');
+      st.field[field] = name === 'none' ? null : { [key]: name, ex: ex === 'ex', until: Infinity };
+    }
+    for (const key of ['oppPhysDR', 'oppSpecDR']) {
+      if (typeof fieldIn[key] === 'boolean') st.field[key] = fieldIn[key];
+    }
+    if (Array.isArray(fieldIn.circles)) {
+      for (const k of Object.keys(st.field.circles)) delete st.field.circles[k];
+      for (const c of fieldIn.circles) {
+        const r = REGIONS.find(x => x[1] === c.region);
+        if (!r || !CIRCLE_CAT[c.cat]) continue;
+        const key = `${r[0]}_${c.cat}`;
+        st.field.circles[key] = { key, name: `${c.region}鬥陣（${CIRCLE_CAT[c.cat]}）`, cat: c.cat, tag: c.region, level: c.level, until: Infinity };
+      }
+    }
+    for (const p of POS) {
+      const f = foesIn[p] || {}, e = st.enemies[p];
+      set(f.def, v => { e.stages.def = e.defDropImmune && v < 0 ? 0 : v; }); set(f.spd, v => { e.stages.spd = v; });
+      for (const t of Object.keys(f.rebuff || {})) set(f.rebuff[t], v => { e.rebuff[t] = v; });
+      if (f.brkPhys != null) e.brk.phys = f.brkPhys ? Infinity : 0;
+      if (f.brkSpec != null) e.brk.spec = f.brkSpec ? Infinity : 0;
+      if (f.status != null) e.status = f.status ? { [f.status]: { until: Infinity, acts: Infinity } } : {};
+    }
+
+    // 逐筆執行
+    const critDefault = st.cfg.critAssume;
+    const dealt = { left: 0, center: 0, right: 0 };
+    const steps = [];
+    for (const a of ctx.actions || []) {
+      const u = st.units[a.slot];
+      const opts = u ? actionsOf(u) : [];
+      const opt = opts.find(o => o.key === a.key) || opts[0] || null;
+      let beforeBoosts = null;
+      if (opt && opt.attack) {
+        const kind = opt.kind === 'move' ? opt.move.cat : opt.kind;
+        const hasStages = Object.hasOwn(u.upNext, kind);
+        beforeBoosts = { kind, stages: hasStages ? u.upNext[kind] : null, seNext: u.seNext };
+        const overrides = a.boosts || {};
+        if (hasStages && Number.isInteger(overrides[kind])) u.upNext[kind] = Math.max(0, Math.min(10, overrides[kind]));
+        if (typeof overrides.seNext === 'boolean') u.seNext = overrides.seNext;
+      }
+      st.cfg.critAssume = a.crit === '1' ? 'hit' : 'miss';
+      const res = E.act(st, opt ? { slot: a.slot, kind: opt.kind, moveId: opt.moveId, target: a.target, allyTarget: a.ally, miss: a.miss === true } : { slot: a.slot, kind: 'move', moveId: null });
+      still();
+      const hits = {};
+      for (const hh of res.hits) {
+        hits[hh.pos] = { avg: hh.d.avg, min: hh.d.min, max: hh.d.max, dealt: hh.d.zero ? 0 : hh.dealt, zero: hh.d.zero || null, pCrit: hh.d.pCrit, lines: hh.d.lines };
+        dealt[hh.pos] += hits[hh.pos].dealt;
+      }
+      steps.push({ action: a, unit: u, opt, beforeBoosts, hits, dmg: res.dmg, warn: plain(res.warn), events: plain(res.events), after: res.after });
+    }
+    st.cfg.critAssume = critDefault;
+
+    const total = dealt.left + dealt.center + dealt.right;
+    const foes = Object.fromEntries(POS.map(p => {
+      const e = st.enemies[p];
+      return [p, { pos: p, mon: e.mon, trainer: e.trainer, weak: e.weak, maxHp: e.maxHp, startHp: e.startHp, present: e.startHp > 0, dealt: dealt[p], hp: Math.max(0, e.startHp - dealt[p]), defDropImmune: e.defDropImmune }];
+    }));
+    return {
+      steps, foes, total, score: E.scoreOf(ctx.gym, ctx.round, total), totalMax: POS.reduce((a, p) => a + st.enemies[p].maxHp, 0),
+      base, profile, units: st.units, final: E.snapshot(st), syncCd: st.syncCd, syncBuff: st.syncBuff,
+      regionCount: Object.fromEntries(REGIONS.map(([, zh]) => [zh, st.units.filter(u => u && (u.pair.tags || []).includes(zh)).length])),
+    };
+  }
+
+  return { POS, REGIONS, CIRCLE_CAT, WEATHER, TERRAIN, actionsOf, profileOf, run };
+});

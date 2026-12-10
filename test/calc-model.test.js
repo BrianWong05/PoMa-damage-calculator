@@ -1,0 +1,294 @@
+// node test/calc-model.test.js — 傷害計算頁的計算層（calc-model.js）：接線有沒有接對，數字本身由 engine.test.js 負責
+const assert = require('assert');
+const path = require('path');
+const root = path.join(__dirname, '..');
+const E = require(path.join(root, 'engine.js'));
+const G = require(path.join(root, 'data', 'gym5.js'));
+const M = require(path.join(root, 'calc-model.js'))(E);
+
+const BEA = '10250800000', KORRINA = '10012900000';
+const PAIRS = { [BEA]: require(path.join(root, 'data', 'pairs', BEA + '.js')), [KORRINA]: require(path.join(root, 'data', 'pairs', KORRINA + '.js')) };
+const team = () => [null, { pairId: BEA, level: 200, moveLevel: 5 }, { pairId: KORRINA, level: 200, moveLevel: 5 }];
+const ctx = over => Object.assign({ gym: G, pairs: PAIRS, team: team(), leader: 'brock', round: 7, tickets: 3, config: {} }, over || {});
+const CROSS = 'm6244'; // 彩豆的同步招式，打全體
+const one = over => M.run(ctx(Object.assign({ actions: [{ slot: 1, key: CROSS }] }, over || {})));
+
+let pass = 0;
+function t(name, fn) {
+  try { fn(); pass++; console.log('ok  ', name); }
+  catch (e) { console.log('FAIL', name, '\n     ', e.message); process.exitCode = 1; }
+}
+
+t('石盤：每個拍組的每一格都有位置，不重疊也不占中心格', () => {
+  const fs = require('fs'), dir = path.join(root, 'data', 'pairs');
+  for (const f of fs.readdirSync(dir).filter(n => n.endsWith('.js'))) {
+    const pair = require(path.join(dir, f)), seen = new Set(['0,0']);
+    for (const c of pair.grid) {
+      assert.ok([c.x, c.y, c.z].every(Number.isInteger) && c.x + c.y + c.z === 0, `${pair.name} ${c.cell} 的位置不對`);
+      assert.ok(!seen.has(c.x + ',' + c.z), `${pair.name} ${c.cell} 和別格同一個位置`);
+      seen.add(c.x + ',' + c.z);
+    }
+  }
+});
+
+t('actionsOf：列出招式和拍組招式，攻擊招式有標記', () => {
+  const acts = M.actionsOf(M.run(ctx()).units[1]);
+  const cross = acts.find(a => a.key === CROSS), sync = acts.find(a => a.key === 'sync');
+  assert.ok(cross && cross.attack && !cross.pickFoe);
+  assert.ok(sync && sync.kind === 'sync' && sync.attack);
+});
+
+t('短短一串行動：和引擎在對手不行動時算出來的一樣（拿掉的只有時間）', () => {
+  const actions = [{ slot: 1, key: 'm8221' }, { slot: 1, key: 'm12508' }, { slot: 1, key: CROSS }, { slot: 1, key: 'm223', target: 'center' }, { slot: 2, key: 'sync', target: 'center' }, { slot: 1, key: CROSS }];
+  const r = M.run(ctx({ actions }));
+  // 計算頁沒勾要害就當作沒擊中，模擬器那邊也照這樣算
+  const sim = E.simulate({ gym: G, leader: 'brock', round: 7, tickets: 3, team: team(), pairs: PAIRS, config: { enemyMode: 'actions', enemyEvery: Infinity, critAssume: 'miss', damageRoll: 'min' } },
+    actions.map(a => { const o = M.actionsOf(r.units[a.slot]).find(x => x.key === a.key); return { slot: a.slot, kind: o.kind, moveId: o.moveId, target: a.target }; }));
+  assert.ok(r.total > 0);
+  assert.strictEqual(r.total, sim.totalAll);
+  assert.strictEqual(r.total, r.foes.left.dealt + r.foes.center.dealt + r.foes.right.dealt);
+});
+
+t('沒填的欄位照開場狀態', () => {
+  const a = one(), b = one({ foes: { left: {}, center: { rebuff: {} }, right: {} }, allies: [{}, {}, {}], field: {} });
+  assert.strictEqual(a.total, b.total);
+  assert.strictEqual(a.base.foes.center.def, 0);
+  assert.strictEqual(a.base.allies[0], null);
+});
+
+t('開場天氣可沿用、清除或覆寫，EX 天氣遇到普通下雨仍然生效', () => {
+  const victor = require('../data/pairs/10242410001');
+  const attack = { slot: 1, key: 'm818', target: 'center' };
+  const run = weather => M.run(ctx({
+    leader: 'blaine', rules: [], pairs: { [victor.id]: victor },
+    team: [null, { pairId: victor.id, level: 200, moveLevel: 5, grid: [1024241191] }, null],
+    field: { weather }, actions: [attack, attack],
+  }));
+  const inherited = run(), clear = run('none'), rain = run('rain'), ex = run('rain+ex');
+  assert.strictEqual(clear.base.weather, 'sunny');
+  assert.ok(inherited.steps[0].dmg < clear.steps[0].dmg);
+  // 水流連打三段各自取整，再加總，總傷害容許逐段的取整誤差。
+  assert.ok(Math.abs(rain.steps[0].dmg - clear.steps[0].dmg * 1.5) <= 4.5);
+  assert.ok(Math.abs(ex.steps[0].dmg - clear.steps[0].dmg * 3) <= 9);
+  assert.strictEqual(clear.steps[0].after.field.weather.key, 'rain');
+  assert.strictEqual(ex.final.field.weather.ex, true);
+  assert.ok(Math.abs(ex.steps[1].dmg - rain.steps[1].dmg * 2) <= 6);
+  assert.strictEqual(run('sunny+ex').final.field.weather.key, 'sunny');
+});
+
+t('一般與 EX 精神場地直接作用於超能力攻擊，與天氣共存', () => {
+  const pair = { ...PAIRS[BEA], moves: [{ ...PAIRS[BEA].moves[0], type: 'psychic' }] };
+  const run = terrain => M.run(ctx({ pairs: { ...PAIRS, [BEA]: pair }, rules: [],
+    field: { weather: 'rain', terrain }, actions: [{ slot: 1, key: 'm223' }] }));
+  const clear = run('none'), normal = run('psychic'), ex = run('psychic+ex');
+  assert.strictEqual(clear.final.field.terrain, null);
+  assert.strictEqual(ex.final.field.weather.key, 'rain');
+  assert.ok(Math.abs(normal.total / clear.total - 1.5) < 0.003);
+  assert.ok(Math.abs(ex.total / clear.total - 3) < 0.003);
+  assert.strictEqual(run('electric+ex').total, clear.total);
+});
+
+t('對手兩種減傷各自沿用關卡或手動開關，要害可穿透', () => {
+  const run = (slot, key, field, crit = '0') => M.run(ctx({ leader: 'sabrina', rules: [], field, actions: [{ slot, key, crit }] }));
+  for (const [slot, key, shield, other] of [[1, CROSS, 'oppPhysDR', 'oppSpecDR'], [2, 'm6185', 'oppSpecDR', 'oppPhysDR']]) {
+    const stage = run(slot, key, {}), off = run(slot, key, { [shield]: false });
+    assert.strictEqual(off.base[shield], true);
+    assert.ok(Math.abs(stage.total / off.total - 2 / 3) < 0.003);
+    assert.strictEqual(run(slot, key, { [other]: false }).total, stage.total);
+    assert.strictEqual(run(slot, key, { [shield]: false }, '1').total, run(slot, key, { [shield]: true }, '1').total);
+  }
+});
+
+t('舊存檔的開場效果絕佳提升保留到該拍組第一次打中弱點', () => {
+  const attack = { slot: 1, key: 'm223' };
+  const actions = [{ slot: 2, key: 'm409' }, { slot: 1, key: 'm8221' }, attack, attack];
+  const run = seNext => M.run(ctx({ allies: [null, { seNext }], actions }));
+  const off = run(false), on = run(true);
+  assert.strictEqual(on.base.allies[1].seNext, false);
+  assert.deepStrictEqual(on.steps.map(s => s.after.units[1].seNext), [true, true, false, false]);
+  assert.ok(Math.abs(on.steps[2].dmg / off.steps[2].dmg - 1.5) < 0.003);
+  assert.strictEqual(on.steps[3].dmg, off.steps[3].dmg);
+});
+
+t('每筆攻擊可沿用或指定該類增強；0 階可覆寫，後一筆照消耗結果計算', () => {
+  const setup = { slot: 1, key: 'm8221' }; // 全體下次物理招式 +1 階
+  const hit = { slot: 2, key: 'm409' };
+  const run = boosts => M.run(ctx({ actions: [setup, { ...hit, boosts }, hit] })).steps;
+  const auto = run(), zero = run({ phys: 0 }), ten = run({ phys: 10 });
+  assert.strictEqual(auto[0].beforeBoosts, null);
+  assert.strictEqual(auto[1].beforeBoosts.stages, auto[0].after.units[2].upNext.phys);
+  assert.ok(auto[1].beforeBoosts.stages > 0);
+  assert.ok(zero[1].dmg < auto[1].dmg && auto[1].dmg < ten[1].dmg);
+  assert.strictEqual(ten[2].beforeBoosts.stages, 0);
+  assert.strictEqual(ten[2].dmg, zero[2].dmg);
+});
+
+t('物理、特殊、拍組和極巨化攻擊只套用各自適用的增強', () => {
+  for (const [slot, key, kind] of [[1, CROSS, 'phys'], [2, 'm6185', 'spec'], [1, 'sync', 'sync'], [1, 'max', 'max']]) {
+    const run = boosts => M.run(ctx({ rules: [], actions: [{ slot, key, boosts }] })).steps[0];
+    const base = run(), boosts = { phys: 10, spec: 10, sync: 10 };
+    assert.strictEqual(base.beforeBoosts.kind, kind);
+    if (kind === 'max') {
+      assert.strictEqual(base.beforeBoosts.stages, null);
+      assert.strictEqual(run(boosts).dmg, base.dmg);
+    } else {
+      assert.ok(run(boosts).dmg > base.dmg);
+      delete boosts[kind];
+      assert.strictEqual(run(boosts).dmg, base.dmg);
+    }
+  }
+});
+
+t('逐筆指定效果絕佳提升，打中弱點才消耗，也可指定這次沒有', () => {
+  const pair = PAIRS[KORRINA];
+  const neutralMove = { ...pair.moves[0], type: 'normal' };
+  const run = last => M.run(ctx({ rules: [], pairs: { ...PAIRS, [KORRINA]: { ...pair, moves: [neutralMove, ...pair.moves.slice(1)] } },
+    actions: [{ slot: 2, key: 'm409', boosts: { seNext: true } }, { slot: 1, key: 'm223' },
+      { slot: 2, key: 'm6186', boosts: last }, { slot: 2, key: 'm6186' }] })).steps;
+  const auto = run(), off = run({ seNext: false });
+  assert.strictEqual(auto[0].after.units[2].seNext, true);
+  assert.strictEqual(auto[2].beforeBoosts.seNext, true);
+  assert.ok(auto[2].dmg > off[2].dmg);
+  assert.strictEqual(auto[3].beforeBoosts.seNext, false);
+  assert.strictEqual(auto[3].dmg, off[3].dmg);
+});
+
+t('對手開場調整：HP、不在場、抵抗、防禦下降無效', () => {
+  const base = one();
+  const r = one({ foes: { center: { hpPct: 50, rebuff: { fighting: -3 } }, right: { present: false }, left: { def: -2 } } });
+  assert.ok(Math.abs(r.foes.center.startHp - r.foes.center.maxHp / 2) <= 1);
+  assert.strictEqual(r.foes.right.present, false);
+  assert.ok(!r.steps[0].hits.right);
+  assert.ok(r.steps[0].hits.center.avg > base.steps[0].hits.center.avg);
+  assert.ok(r.foes.left.defDropImmune);
+  assert.strictEqual(r.steps[0].hits.left.avg, base.steps[0].hits.left.avg);
+});
+
+t('我方和場上的調整會改變傷害，要害可以一筆一筆指定', () => {
+  const base = one();
+  assert.ok(one({ allies: [null, { atk: 6 }, null] }).total > base.total);
+  assert.ok(one({ field: { zone: 'fighting' } }).total > base.total);
+  assert.deepStrictEqual(base.base.circles, []);
+  assert.ok(Math.abs(one({ field: { circles: [{ region: '伽勒爾', cat: 'def', level: 2 }] } }).total / base.total - 1.15) < 0.002);
+  assert.strictEqual(one({ field: { circles: [] } }).total, base.total);
+  const hit = one({ actions: [{ slot: 1, key: CROSS, crit: '1' }] }), miss = one({ actions: [{ slot: 1, key: CROSS, crit: '0' }] });
+  assert.ok(hit.total > miss.total);
+  for (const result of [hit, miss]) {
+    const center = result.steps[0].hits.center;
+    assert.strictEqual(center.dealt, center.min);
+    assert.ok(center.min < center.avg);
+  }
+  assert.ok(hit.steps[0].hits.center.min > miss.steps[0].hits.center.max);
+  // 沒指定就當作沒擊中要害；舊存檔的 'auto'（以前的期望值）也一樣
+  assert.strictEqual(base.total, miss.total);
+  assert.strictEqual(one({ actions: [{ slot: 1, key: CROSS, crit: 'auto' }] }).total, miss.total);
+});
+
+t('攻擊可以一筆一筆指定沒命中：0 傷害、命中時的效果不觸發；必中的招式和拍組招式不會沒命中', () => {
+  const ROCK = 'm6186'; // 可爾妮的碎岩・天破：命中率 100、打全體，命中時降防禦、我方下次物理招式威力增強
+  const acts = R => M.actionsOf(R.units[2]).concat(M.actionsOf(R.units[1]));
+  const flags = Object.fromEntries(acts(one()).map(o => [o.key + '@' + o.name, o.canMiss]));
+  assert.strictEqual(flags['m6186@碎岩・天破'], true);
+  assert.strictEqual(flags['m223@爆裂拳'], true);
+  assert.strictEqual(flags[CROSS + '@剛強破壞之十字劈'], false);   // 必中
+  assert.ok(Object.entries(flags).filter(([k]) => k.startsWith('sync@')).every(([, v]) => v === false));
+
+  const landed = one({ actions: [{ slot: 2, key: ROCK }, { slot: 1, key: CROSS }] });
+  const missed = one({ actions: [{ slot: 2, key: ROCK, miss: true }, { slot: 1, key: CROSS }] });
+  const s0 = missed.steps[0];
+  assert.strictEqual(s0.dmg, 0);
+  for (const p of ['left', 'center', 'right']) assert.strictEqual(s0.hits[p].dealt, 0);
+  assert.ok(landed.steps[0].dmg > 0);
+  // 沒命中：不降防禦、不給下次物理增強，後面那一下比較痛不起來
+  assert.ok(missed.steps[1].beforeBoosts.stages < landed.steps[1].beforeBoosts.stages);
+  assert.ok(missed.steps[1].dmg < landed.steps[1].dmg);
+  // 必中的招式勾了沒命中也照樣打中
+  assert.strictEqual(one({ actions: [{ slot: 1, key: CROSS, miss: true }] }).total, one().total);
+});
+
+t('鬥陣照地區分開：同類不同地區同時存在、倍率相乘，不會合成更高等級', () => {
+  const base = one();
+  const both = one({ field: { circles: [{ region: '帕底亞', cat: 'phys', level: 2 }, { region: '卡洛斯', cat: 'phys', level: 1 }] } });
+  assert.ok(Math.abs(both.total / base.total - 1.3 * 1.2) < 0.003, String(both.total / base.total));
+  // 特殊鬥陣不影響物理招式
+  assert.strictEqual(one({ field: { circles: [{ region: '卡洛斯', cat: 'spec', level: 3 }] } }).total, base.total);
+  // 同地區同類只留後面那個
+  const dup = one({ field: { circles: [{ region: '卡洛斯', cat: 'phys', level: 3 }, { region: '卡洛斯', cat: 'phys', level: 1 }] } });
+  assert.ok(Math.abs(dup.total / base.total - 1.2) < 0.003, String(dup.total / base.total));
+  assert.deepStrictEqual(Object.keys(dup.final.field.circles), ['kalos_phys']);
+  // 不認得的地區或種類不算
+  assert.strictEqual(one({ field: { circles: [{ region: '火星', cat: 'phys', level: 3 }, { region: '卡洛斯', cat: 'x', level: 3 }] } }).total, base.total);
+});
+
+t('行動放出同地區同類的鬥陣時取代手動設定的，等級照隊伍裡這個地區的拍組數', () => {
+  const r = M.run(ctx({ field: { circles: [{ region: '伽勒爾', cat: 'phys', level: 3 }] }, actions: [{ slot: 1, key: 'm8221' }] }));
+  const c = r.final.field.circles;
+  assert.deepStrictEqual(Object.keys(c), ['galar_phys']);
+  assert.strictEqual(c.galar_phys.level, 1);   // 隊伍裡只有彩豆有伽勒爾標籤
+  assert.strictEqual(r.regionCount['伽勒爾'], 1);
+  assert.strictEqual(r.regionCount['卡洛斯'], 1);
+  assert.strictEqual(r.regionCount['帕底亞'], 0);
+  assert.ok(M.REGIONS.some(([k, zh]) => k === 'galar' && zh === '伽勒爾'));
+});
+
+const many = n => Array.from({ length: n }, () => ({ slot: 1, key: 'm223', target: 'center' }));
+
+t('不算時間和計量槽：行動再多都算進合計', () => {
+  const r = M.run(ctx({ tickets: 1, actions: many(40) }));
+  assert.ok(r.steps.every(s => s.dmg > 0 && !('late' in s) && !('hitAt' in s)));
+  assert.strictEqual(r.total, r.steps.reduce((a, s) => a + s.dmg, 0));
+  assert.ok(!('elapsed' in r) && !('timeLimit' in r));
+  assert.ok(r.steps.every(s => s.warn.every(w => !/計量槽|秒|模擬/.test(w))));
+});
+
+t('說明文字裡沒有「模擬」，也不列只跟計量槽有關的變化', () => {
+  const tm = team(); tm[2].ex6 = true; tm[2].exRole = true;
+  const base = M.run(ctx({ team: tm }));
+  const actions = [];
+  base.units.forEach((u, i) => { if (u) for (const o of M.actionsOf(u)) actions.push({ slot: i, key: o.key, target: 'center' }, { slot: i, key: o.key, target: 'center' }); });
+  const r = M.run(ctx({ team: tm, actions }));
+  const texts = r.steps.flatMap(s => s.warn.concat(s.events));
+  assert.ok(texts.length > 20);
+  assert.ok(texts.every(x => !/模擬/.test(x)));
+  assert.ok(texts.every(x => !/計量槽/.test(x.replace(/^［[^］]*］/, ''))));
+});
+
+t('特殊規則可以自己選：沒填照這一輪，填了就照填的', () => {
+  const base = one();   // 小剛額外對戰 4：A＋N＋S；彩豆的十字劈是物理、格鬥（效果絕佳）
+  assert.deepStrictEqual(base.base.rules, ['A', 'N', 'S']);
+  assert.strictEqual(one({ rules: ['A', 'N', 'S'] }).total, base.total);
+  const none = one({ rules: [] });
+  assert.ok(none.total > 0 && none.total < base.total);
+  assert.deepStrictEqual(none.base.rules, ['A', 'N', 'S']);   // 「這一輪原本的規則」不受手動選的影響
+  // 效果絕佳＋50%：乘算時剛好是 1.5 倍
+  const mul = one({ rules: ['S'], config: { seRuleMode: 'multiply' } });
+  assert.ok(Math.abs(mul.total / none.total - 1.5) < 0.002, `乘算比值 ${mul.total / none.total}`);
+  // 物理攻擊傷害０：這一輪沒有的規則也能加
+  const p = one({ rules: ['P'] });
+  assert.strictEqual(p.total, 0);
+  assert.ok(/物理/.test(p.steps[0].hits.center.zero));
+  // 非效果絕佳的傷害０：十字劈是效果絕佳，不受影響
+  assert.strictEqual(one({ rules: ['E'] }).total, none.total);
+});
+
+t('對手不會自己行動，就算存檔的設定要對手出招', () => {
+  const a = M.run(ctx({ actions: many(12) })), b = M.run(ctx({ actions: many(12), config: { foeActs: true, enemyMode: 'gauge' } }));
+  assert.strictEqual(a.total, b.total);
+  const foes = Object.values(b.foes).map(f => f.mon);
+  assert.ok(b.steps.every(s => s.events.every(e => !foes.some(n => e.startsWith(n + '使出')))));
+});
+
+t('有時間長度的效果不會自己結束', () => {
+  const tm = team(); tm[1].exRole = true;   // 彩豆的 EX 體系是場地型：第一次拍組招式前設定格鬥領域
+  const r = M.run(ctx({ team: tm, actions: [{ slot: 1, key: 'sync', target: 'center' }].concat(many(30)) }));
+  assert.ok(r.final.field.zone && r.final.field.zone.type === 'fighting');
+});
+
+t('空位和找不到的招式不會讓整串算不出來', () => {
+  const r = M.run(ctx({ actions: [{ slot: 0, key: 'm1' }, { slot: 1, key: 'nope' }] }));
+  assert.strictEqual(r.steps.length, 2);
+  assert.strictEqual(r.steps[0].unit, null);
+  assert.ok(r.steps[0].warn.length > 0);
+});
+
+console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);
