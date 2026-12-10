@@ -1,0 +1,170 @@
+# Pair data format for the gym simulator
+
+The engine is `/Users/brianwong/Documents/PoMa/gym-sim/engine.js`. Read it: it is the ground truth for what each field means. This file summarises it.
+
+Source data: pokemon.brybry.ch `/masters/data/proto/<Table>.json` and `/masters/data/lsd/<table>_zh-TW.json` (official zh-TW strings). Add the new file to the `<script>` list in `index.html` and in `calc.html`.
+
+Each pair is one file `/Users/brianwong/Documents/PoMa/gym-sim/data/pairs/<trainerId>.js`:
+
+```js
+/* <pair name> — source: brybry 2.75 tables (trainerId <id>) */
+(function (root) {
+  const PAIR = { /* ... */ };
+  (root.PAIRS = root.PAIRS || {})[PAIR.id] = PAIR;
+  if (typeof module === 'object' && module.exports) module.exports = PAIR;
+})(typeof self !== 'undefined' ? self : this);
+```
+
+All names and descriptions must be the official zh-TW strings from the brybry lsd tables (strip the `\n` line breaks the game inserts; keep full-width digits as the game writes them).
+
+## Pair
+
+```js
+{
+  id: '10250800000',                 // trainerId (string)
+  name: '彩豆（制服）＆怪力',          // trainer_verbose_name (or trainer_name) + '＆' + monster_name
+  short: '彩豆',                      // short label for the UI
+  mon: '怪力',
+  type: 'fighting', weak: 'fairy',    // type keys: normal fire water electric grass ice fighting poison ground flying psychic bug rock ghost dragon dark steel fairy (game ids 1..18 in that order)
+  role: 'sprint', exRole: 'field',    // role ids 0..6 = strikeP strikeS support tech sprint field multi; exRole null if none
+  rarity: 5,                          // natural star rating (Trainer.rarity: 3, 4 or 5); decides the potential (潛力) stat per level before 6★EX
+  tags: ['格鬥', '伽勒爾', ...],       // theme-skill tags (TeamSkill propNum 1 → lsd team_skill_tag), used for circles and "per extra pair with tag X" effects
+  stats: { hp: [7], atk: [7], def: [7], spa: [7], spd: [7], spe: [7] },   // Monster *Values arrays (levels 1,30,45,100,120,140,200)
+  megaScale: { atk: 110, def: 110, spa: 110, spd: 110, spe: 110 },      // only if the pair can mega evolve (MonsterVariation form 1)
+  moves: [Move, Move, Move, Move],    // in-game slot order
+  learnable: [Move, ...],             // ONLY for pairs that learn moves from the grid (Academy pairs): every learnable move
+  defaultMoves: [moveId x4],          // ONLY with learnable: the 4 moves to equip by default
+  sync: Move,                         // group 'sync'
+  max: Move | null,                   // Dynamax move (MonsterVariation form 4 moveDynamax*), group 'max'
+  passives: [Passive, ...],           // passive1..5 in order (plus MonsterBase.formPassiveId if any)
+  saPassive: Passive | null,          // TrainerSpecialAwaking passive (unlocked at superawakening 5)
+  grid: [GridCell, ...],              // every sync-grid cell (AbilityPanel rows for this trainerId, highest version per cellId)
+  luckyExclusive: [Passive & {key}],  // pair-exclusive lucky skills (PotentialItem → PotentialLot), each with a unique `key`
+  notes: ['...'],                     // effects the engine cannot represent, in plain zh-TW
+}
+```
+
+## Move
+
+```js
+{
+  id: 6244, name: '剛強破壞之十字劈', desc: '<official zh-TW description, all lines>',
+  group: 'move' | 'buddy' | 'sync' | 'max' | 'trainer' | 'item',   // 'item' = Move.user Pokemon with u3=2 (X Speed etc.); handled like trainer   // Move.group Regular→'move' (or 'trainer' when Move.user is Trainer), Buddy→'buddy', Sync→'sync', Maxmove→'max'
+  type: 'fighting' | null,          // null for status/trainer moves with type 0
+  cat: 'phys' | 'spec' | 'status',
+  power: 400,                       // level-1 power from Move.power (engine applies move level and superawakening)
+  acc: 0,                           // 0 = sure hit
+  gauge: 2,                         // Move.gaugeDrain
+  uses: 0,                          // 0 = unlimited
+  target: 'opp1' | 'oppAll' | 'self' | 'ally1' | 'allyAll' | 'allyField',
+  critStage: 1,                     // only if the text says 容易擊中要害 (+1 crit stage)
+  alwaysCrit: true,                 // only if the text says it always lands a critical hit
+  noSpread: true,                   // only if the text says power is not lowered with multiple targets
+  hits: 3,                          // only for multi-hit moves (連續攻擊ｎ次)
+  lockedUntilTeamSync: true,        // buddy moves whose open condition is 我方隊伍使出１次拍組招式時 and close condition is 使出此招式時
+  powerIf: [{ cond: 'targetConfused', mult: 2, label: '對手混亂' }],   // the move's own conditional power (yes/no conditions are ×2)
+  powerBySpeedStage: true,          // sync moves "自己的速度提高得越多，威力就越大"
+  onUse: [Effect],                  // applied every time the move is used (status/trainer moves: put their effects here)
+  onHit: [Effect],                  // applied after an attack move hits
+  onFirstHit: [Effect],             // only the first successful use of this move in the battle (首次使出此招式攻擊成功時)
+  onCrit: [Effect],                 // when the attack lands a critical hit (擊中對手要害時)
+  anim: 5.94,                       // optional: measured base animation in battle-timer seconds (effect pop-ups are added on top)
+  animTotal: 9.3 | [19.0, 13.8],    // optional: measured WHOLE time of the move incl. the pop-ups it always shows;
+                                    // an array is [1st use, 2nd use, …], the last value repeats. Pop-ups are NOT added on top.
+                                    // Use the median of several players' recordings; for sync/max this is the tail after the timer restarts.
+  notes: '...'                      // optional: parts of the text not modelled
+}
+```
+
+Open conditions such as 自己沒有陷入危機時 (not in a pinch) are not modelled (the engine assumes the pair is healthy); mention them in `notes`.
+
+## Effect
+
+Every effect may carry `if: Cond` to apply only when the condition holds.
+
+| op | fields | meaning |
+|---|---|---|
+| `stat` | `who`, `stat` (atk def spa spd spe acc eva crit), `n` | raise/lower stat stages. `who`: self, allies (whole team incl. self), otherAllies, allyTarget (the ally chosen when the move targets one ally), target (the enemy hit), opps (all live enemies), hitTargets |
+| `upNext` | `who`, `cat` (phys spec sync), `n` | 下次物理／特殊／拍組招式威力增強 ranks |
+| `critNext` | `who` | 下次必中要害狀態 |
+| `seNext` | `who` | 下次效果絕佳威力提升狀態 |
+| `freeNext` | `who` | 下次計量槽消耗０狀態 |
+| `syncCd` | `n` (negative = reduce) | 發動拍組招式所需的行動數 |
+| `gauge` | `n` | add move-gauge bars |
+| `restoreUse` | `moveId`, `n`, `who` | give back uses of a limited move (招式次數回復) |
+| `gaugeAccelField` | — | 我方場地變成招式計量槽加速狀態 (gauge refill ×1.5 for the field duration) |
+| `syncBuff` | `n` | add sync buffs (氣魄) |
+| `circle` | `key`, `name`, `cat` (phys spec def), `tag` | set a circle; level = number of team pairs with `tag` (engine caps 1..4). Damage: a `phys`/`spec` circle multiplies moves and sync moves of that category by (11+level)/10, a `def` circle multiplies both categories by (21+level)/20; max moves get neither. key = `<region>_<cat>`, region one of kanto johto hoenn sinnoh unova kalos alola galar paldea pasio (e.g. `galar_phys`, `kalos_spec`); `tag` = the region's zh name (伽勒爾). Same key replaces, different keys (also same cat, other region) coexist and multiply; calc.html's manual circles use the same keys |
+| `zone` | `type`, `ex` | set a zone (EX zone = ×3) |
+| `weather` | `key` (sunny rain sandstorm hail), `ex` | |
+| `break` | `who`, `cat` | 物理／特殊招式爆擊狀態 on enemies |
+| `status` | `who`, `kind` (confusion flinch trap poison toxic burn paralysis sleep freeze), `chance` (0..1, omit if 100%) | |
+| `rebuff` | `who` (target/opps), `type`, `n` (negative lowers the enemy's resistance) | 屬性抵抗 |
+| `mega` | — | mega evolve the user |
+| `heal` | — | team healed (engine only tracks "HP full") |
+| `note` | `text` | anything else worth showing in the log |
+
+Per-tag scaling: any effect with `n` may add `perTag: '伽勒爾', perTagN: -1, cap: 3` meaning n + perTagN × (number of team pairs with that tag − 1), absolute value capped. Circles are different: their level counts the setter (1 pair ×1.2, max ×1.4). Example Galar Rush: `{ op: 'syncCd', n: -1, perTag: '伽勒爾', perTagN: -1, cap: 3 }`.
+
+## Passive
+
+```js
+{
+  id: 99051001, name: '震撼心靈的拳頭', desc: '<official zh-TW>',
+  power: [PowerUp],                 // additive move-power bonuses (the +N×10% bucket)
+  triggers: [Trigger],
+  extends: [{ field: 'circle' | 'zone' | 'weather', key: 'galar_phys' | 'fighting' | 'sunny', sec: 30 }],   // "延長…的持續時間" while this pair is on the field; extension N = N×10 s (use the PassiveSkillChild rank)
+  teamOnce: 'galarRush',            // same-name passives on several team members do not stack
+  gaugeAccel: [{ n: 2, cond: { k: 'zone', type: 'fighting' } }],   // "…時招式計量槽加速Ｎ": gauge × [1 + ΣN×25% / team size] while cond holds
+  critStage: [{ scope: 'sync', n: 1 }],   // "使出拍組招式攻擊時，容易擊中要害" = +1 crit stage for that scope (optional moveId)
+  maxTargetsAll: true,              // makes this pair's Max move hit all opponents
+  maxHitsAllNoSpread: true,         // ...without the multi-target power reduction
+  notes: '...'
+}
+```
+
+PowerUp: `{ scope, value, cond, who, cat, type, moveId, perTag, perTagN?, tag, cap, perSyncBuff, perStage, stat, target }`
+- per-stage scaling: `perStage: 0.05, stat: 'atk', cap: 0.3` (own raised stages) or `target: 'enemy'` to count the target's lowered stages
+- `scope`: move (Pokémon moves incl. buddy moves), sync, max, all (moves+sync+max, i.e. text says 攻擊), moveAndSync, syncAndMax
+- `value`: fraction, e.g. 0.3 for +30%. Generic ranked passives are rank × 10% (Super Powered 3 = 0.3).
+- `who`: self (default), allies (bonus applies to every team member's attacks), otherAllies
+- `cat` / `type` / `moveId`: optional filters
+- per-tag team passives: `perTag: 0.1, tag: '格鬥', cap: 0.3` → value + 0.1 × (tag count − 1), capped
+- sync-buff scaling: `perSyncBuff: 0.05, cap: 0.5`
+- `cond`: see Cond
+
+Trigger: `{ on, do: [Effect], first, moveId, group, cat, if, requireHit }`
+- `on`: battleStart (首次上場時 / 上場時), afterSync (this pair used its sync move; add `first: true` for 首次使出拍組招式時), allyAfterSync (another pair used a sync move), teamSync (any pair incl. self used a sync move), afterMax (使出拍組極巨化招式後), afterTrainer (this pair's trainer move), allyTrainer (another pair's trainer move), afterAttackHit (this pair's Pokémon move / buddy move hit; 使出招式攻擊成功時), afterMove (any Pokémon move by this pair), selfSetCircle (當自己將我方場地變成任一鬥陣時)
+- `moveId` / `group` / `cat`: restrict to a specific move (grid passives attached to one move), to buddy moves (`group: 'buddy'` for 同步招式), or to a category
+
+Cond (string or object): always, superEffective, crit, anyCircle, rain, sunny, {k:'weather', key}, {k:'usesLeft', moveId, n}, {k:'circle', key}, targetStatus, targetConfused, targetFlinched, {k:'targetBreak', cat}, unscathed (HP full), mega, {k:'selfStatUp', stat}, firstUse, {k:'zone', type}, sunny
+
+If a passive needs a condition or trigger that is not in this list, do NOT invent one: encode what you can, and describe the rest in the passive's `notes` and the pair's `notes`.
+
+## GridCell
+
+```js
+{
+  cell: 1025080020, name: '<lsd ability_name, template filled>', energy: 10, orbs: 120,
+  x: -1, y: 1, z: 0,                // AbilityPanel x/y/z (cube coordinates, x+y+z = 0, centre 0,0,0 is the Pokémon). calc.html draws the board from them:
+                                    // x = column (negative = left), row inside a column = z + x/2 (larger = lower), flat-top hexagons
+  moveLevel: 3,                     // required sync move level (AbilityReleaseCondition types 6/7), omit if none
+  kind: 'stat' | 'power' | 'passive' | 'learn' | 'other',
+  stat: 'atk', value: 5,            // kind stat (Ability.type 1-6 = hp atk def spa spd spe)
+  moveId: 6244, value: 25,          // kind power (Ability.type 9) — flat power added to that move
+  moveId: 6244,                     // kind passive attached to a move (Ability.type 8) or learn (type 11)
+  effect: Passive | null,           // kind passive: encoded behaviour; null if not representable
+  encoded: true | false,            // false when the effect is not (fully) modelled
+  desc: '<passive description zh-TW>'   // for passive tiles
+}
+```
+
+Passive tiles attached to a move (Ability.type 8) must restrict themselves to that move: power entries get `moveId`, triggers get `moveId`.
+
+## Magnitudes
+
+- Generic ranked power passives: rank × 10% (rank = last digit of the passive id; PassiveSkillName digit). Examples: 擊中要害時威力提升２ = +20% on crit; 效果絕佳時威力提升３ = +30% when super effective.
+- `passive_skill_and_move_number` / MoveAndPassiveSkillDigit give explicit numbers where the text has them.
+- PassiveSkillChild decomposes many unique passives into generic children with ranks; use it.
+- The MIT-licensed rules in github.com/charlie5188/brybry-pokemas-enhancer (src/data/power-multipliers.js) give rank → magnitude by passive-id family.
+- Do not use www.pomatools.site (its robots.txt disallows AI agents). brybry, the enhancer repo, Bulbapedia and the Japanese wiki are fine.
