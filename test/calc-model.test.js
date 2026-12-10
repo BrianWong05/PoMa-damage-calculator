@@ -291,4 +291,52 @@ t('空位和找不到的招式不會讓整串算不出來', () => {
   assert.ok(r.steps[0].warn.length > 0);
 });
 
+t('逐筆對手狀態：本招生效、下一招沿用，再手動解除', () => {
+  const attack = { slot: 1, key: 'm223', target: 'center' };
+  const actions = [attack, { ...attack, foes: { center: { status: 'burn', brkPhys: true } } },
+    attack, { ...attack, foes: { center: { status: '', brkPhys: false } } }];
+  const steps = M.run(ctx({ actions })).steps;
+  assert.ok(steps[1].hits.center.min > steps[0].hits.center.min);
+  assert.strictEqual(steps[2].hits.center.min, steps[1].hits.center.min);
+  assert.ok(steps[2].beforeFoes.center.status.includes('burn'));
+  assert.ok(!steps[2].beforeFoes.left.brkPhys);
+  assert.ok(!steps[3].after.enemies.center.status.includes('burn'));
+  assert.strictEqual(steps[3].after.enemies.center.brk.phys, false);
+});
+
+t('行動可調整防禦、特防與個別屬性抵抗，下一筆可指定零階', () => {
+  const attack = { slot: 1, key: 'm223', target: 'center' };
+  const change = values => ({ ...attack, foes: { center: values } });
+  const actions = [attack, change({ def: 3, spd: -2, rebuff: { fighting: 2 } }), change({ def: 0, rebuff: { fighting: 0 } })];
+  const { steps, final } = M.run(ctx({ actions }));
+  assert.ok(steps[1].hits.center.min < M.run(ctx({ actions: [attack, attack] })).steps[1].hits.center.min);
+  assert.strictEqual(steps[2].beforeFoes.center.def, 3);
+  assert.strictEqual(steps[2].beforeFoes.center.rebuff.fighting, 2);
+  assert.strictEqual(final.enemies.center.stages.def, 0);
+  assert.strictEqual(final.enemies.center.stages.spd, -2);
+  assert.strictEqual(final.enemies.center.rebuff.fighting, 0);
+});
+
+t('清除異常或單項妨害時保留其他效果', () => {
+  const step = center => ({ slot: 1, key: 'm8221', foes: { center } });
+  const r = one({ foes: { center: { ailment: 'burn', trap: true, confusion: true } },
+    actions: [step({ ailment: '' }), step({ confusion: false, ailment: 'poison' })] });
+  assert.deepStrictEqual(r.steps[0].after.enemies.center.status.sort(), ['confusion', 'trap']);
+  assert.deepStrictEqual(r.final.enemies.center.status.sort(), ['poison', 'trap']);
+});
+
+t('場上狀態從該筆出招前生效，後續能沿用或解除', () => {
+  const attack = { slot: 1, key: 'm223', target: 'center' };
+  const field = { weather: 'rain', terrain: 'electric', zone: 'fighting+ex', syncBuff: 2, cheer: true,
+    oppSpecDR: true, circles: [{ region: '伽勒爾', cat: 'phys', level: 1 }] };
+  const r = one({ actions: [attack, { ...attack, field }, attack, { ...attack, field: { weather: 'none', circles: [], cheer: false } }, attack] });
+  const baseline = one({ actions: [attack, attack] });
+  assert.strictEqual(r.steps[0].dmg, baseline.steps[0].dmg);
+  assert.ok(r.steps[1].dmg > baseline.steps[1].dmg);
+  for (const [key, value] of Object.entries(field)) assert.deepStrictEqual(r.steps[2].beforeField[key], value);
+  assert.strictEqual(r.steps[4].beforeField.weather, 'none');
+  assert.deepStrictEqual(r.steps[4].beforeField.circles, []);
+  assert.strictEqual(r.steps[4].beforeField.cheer, false);
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);

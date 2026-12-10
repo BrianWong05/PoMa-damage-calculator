@@ -46,9 +46,72 @@
   }
 
   const set = (v, apply) => { if (v != null && v !== '') apply(v); };
+  const AILMENTS = Object.keys(E.STATUS_ZH).filter(k => !E.INTERFERENCE.includes(k));
+  function migrateFoeStatus(foe) {
+    if (foe.status !== '' && !Object.hasOwn(E.STATUS_ZH, foe.status)) return foe;
+    const { status, ...rest } = foe;
+    const converted = { ailment: AILMENTS.includes(status) ? status : '' };
+    for (const k of E.INTERFERENCE) converted[k] = status === k;
+    return { ...converted, ...rest };
+  }
+
+  function applyFoeStatus(e, overrides) {
+    overrides = migrateFoeStatus(overrides);
+    set(overrides.def, v => { e.stages.def = e.defDropImmune && v < 0 ? 0 : v; }); set(overrides.spd, v => { e.stages.spd = v; });
+    for (const t of Object.keys(overrides.rebuff || {})) set(overrides.rebuff[t], v => { e.rebuff[t] = v; });
+    if (typeof overrides.brkPhys === 'boolean') e.brk.phys = overrides.brkPhys ? Infinity : 0;
+    if (typeof overrides.brkSpec === 'boolean') e.brk.spec = overrides.brkSpec ? Infinity : 0;
+    const lasting = () => ({ until: Infinity, acts: Infinity });
+    if (overrides.ailment === '' || AILMENTS.includes(overrides.ailment)) {
+      for (const k of AILMENTS) delete e.status[k];
+      if (overrides.ailment) e.status[overrides.ailment] = lasting();
+    }
+    for (const k of E.INTERFERENCE) {
+      if (overrides[k] === true) e.status[k] = lasting();
+      if (overrides[k] === false) delete e.status[k];
+    }
+  }
+
   // 引擎和拍組資料裡的說明是寫給對戰模擬器的：這一頁不算計量槽，只講計量槽的那幾行不列；「模擬」的說法換掉
   const plain = list => (list || []).filter(t => !/計量槽/.test(t.replace(/^［[^］]*］/, '')))
     .map(t => t.replace(/模擬當作/g, '這裡當作').replace(/未模擬/g, '這裡不算'));
+
+  function readField(st) {
+    const fieldValue = (effect, key) => effect ? effect[key] + (effect.ex ? '+ex' : '') : 'none';
+    return {
+      cheer: st.cheer,
+      syncBuff: st.syncBuff,
+      zone: fieldValue(st.field.zone, 'type'),
+      weather: fieldValue(st.field.weather, 'key'),
+      terrain: fieldValue(st.field.terrain, 'type'),
+      oppPhysDR: st.field.oppPhysDR, oppSpecDR: st.field.oppSpecDR,
+      circles: Object.values(st.field.circles).map(c => ({ region: c.tag, cat: c.cat, level: Math.min(3, c.level || 1) })),
+    };
+  }
+
+  function applyField(st, fieldIn) {
+    if (typeof fieldIn.cheer === "boolean") st.cheer = fieldIn.cheer;
+    set(fieldIn.syncBuff, v => { st.syncBuff = v; });
+    set(fieldIn.zone, v => { st.field.zone = v === 'none' ? null : { type: v.replace('+ex', ''), ex: /\+ex$/.test(v), until: Infinity }; });
+    for (const [field, key, choices] of [['weather', 'key', WEATHER], ['terrain', 'type', TERRAIN]]) {
+      const value = fieldIn[field];
+      if (typeof value !== 'string' || !Object.hasOwn(choices, value)) continue;
+      const [name, ex] = value.split('+');
+      st.field[field] = name === 'none' ? null : { [key]: name, ex: ex === 'ex', until: Infinity };
+    }
+    for (const key of ['oppPhysDR', 'oppSpecDR']) {
+      if (typeof fieldIn[key] === 'boolean') st.field[key] = fieldIn[key];
+    }
+    if (Array.isArray(fieldIn.circles)) {
+      for (const k of Object.keys(st.field.circles)) delete st.field.circles[k];
+      for (const c of fieldIn.circles) {
+        const r = REGIONS.find(x => x[1] === c.region);
+        if (!r || !CIRCLE_CAT[c.cat]) continue;
+        const key = `${r[0]}_${c.cat}`;
+        st.field.circles[key] = { key, name: `${c.region}鬥陣（${CIRCLE_CAT[c.cat]}）`, cat: c.cat, tag: c.region, level: c.level, until: Infinity };
+      }
+    }
+  }
 
   /* ctx = {
    *   gym, pairs, team, leader, round, tickets, cheer, ruleSet, config,
@@ -79,19 +142,13 @@
     const profile = profileOf(st.units);
 
     // 開場狀態（還沒套用手動調整）：畫面上的預設值
-    const fieldValue = (effect, key) => effect ? effect[key] + (effect.ex ? '+ex' : '') : 'none';
     const base = {
       rules: [...st.rules],
-      syncBuff: st.syncBuff,
-      zone: fieldValue(st.field.zone, 'type'),
-      weather: fieldValue(st.field.weather, 'key'),
-      terrain: fieldValue(st.field.terrain, 'type'),
-      oppPhysDR: st.field.oppPhysDR, oppSpecDR: st.field.oppSpecDR,
-      circles: Object.values(st.field.circles).map(c => ({ region: c.tag, cat: c.cat, level: Math.min(3, c.level || 1) })),
+      ...readField(st),
       allies: st.units.map(u => u && { atk: u.stages.atk, spa: u.stages.spa, upPhys: u.upNext.phys, upSpec: u.upNext.spec, upSync: u.upNext.sync, seNext: u.seNext }),
       foes: Object.fromEntries(POS.map(p => {
         const e = st.enemies[p];
-        return [p, { def: e.stages.def || 0, spd: e.stages.spd || 0, rebuff: { ...e.rebuff }, brkPhys: e.brk.phys > 0, brkSpec: e.brk.spec > 0, status: Object.keys(e.status)[0] || '' }];
+        return [p, { def: e.stages.def || 0, spd: e.stages.spd || 0, rebuff: { ...e.rebuff }, brkPhys: e.brk.phys > 0, brkSpec: e.brk.spec > 0, status: Object.keys(e.status) }];
       })),
     };
 
@@ -105,33 +162,10 @@
       set(a.upPhys, v => { u.upNext.phys = v; }); set(a.upSpec, v => { u.upNext.spec = v; }); set(a.upSync, v => { u.upNext.sync = v; });
       if (typeof a.seNext === 'boolean') u.seNext = a.seNext;
     });
-    set(fieldIn.syncBuff, v => { st.syncBuff = v; });
-    set(fieldIn.zone, v => { st.field.zone = v === 'none' ? null : { type: v.replace('+ex', ''), ex: /\+ex$/.test(v), until: Infinity }; });
-    for (const [field, key, choices] of [['weather', 'key', WEATHER], ['terrain', 'type', TERRAIN]]) {
-      const value = fieldIn[field];
-      if (typeof value !== 'string' || !Object.hasOwn(choices, value)) continue;
-      const [name, ex] = value.split('+');
-      st.field[field] = name === 'none' ? null : { [key]: name, ex: ex === 'ex', until: Infinity };
-    }
-    for (const key of ['oppPhysDR', 'oppSpecDR']) {
-      if (typeof fieldIn[key] === 'boolean') st.field[key] = fieldIn[key];
-    }
-    if (Array.isArray(fieldIn.circles)) {
-      for (const k of Object.keys(st.field.circles)) delete st.field.circles[k];
-      for (const c of fieldIn.circles) {
-        const r = REGIONS.find(x => x[1] === c.region);
-        if (!r || !CIRCLE_CAT[c.cat]) continue;
-        const key = `${r[0]}_${c.cat}`;
-        st.field.circles[key] = { key, name: `${c.region}鬥陣（${CIRCLE_CAT[c.cat]}）`, cat: c.cat, tag: c.region, level: c.level, until: Infinity };
-      }
-    }
+    applyField(st, fieldIn);
     for (const p of POS) {
       const f = foesIn[p] || {}, e = st.enemies[p];
-      set(f.def, v => { e.stages.def = e.defDropImmune && v < 0 ? 0 : v; }); set(f.spd, v => { e.stages.spd = v; });
-      for (const t of Object.keys(f.rebuff || {})) set(f.rebuff[t], v => { e.rebuff[t] = v; });
-      if (f.brkPhys != null) e.brk.phys = f.brkPhys ? Infinity : 0;
-      if (f.brkSpec != null) e.brk.spec = f.brkSpec ? Infinity : 0;
-      if (f.status != null) e.status = f.status ? { [f.status]: { until: Infinity, acts: Infinity } } : {};
+      applyFoeStatus(e, f);
     }
 
     // 逐筆執行
@@ -142,6 +176,16 @@
       const u = st.units[a.slot];
       const opts = u ? actionsOf(u) : [];
       const opt = opts.find(o => o.key === a.key) || opts[0] || null;
+      const beforeField = readField(st);
+      if (opt && a.field) applyField(st, a.field);
+      const beforeFoes = {};
+      for (const p of POS) {
+        const e = st.enemies[p];
+        if (!opt || e.ko || e.hp <= 0) continue;
+        beforeFoes[p] = { def: e.stages.def || 0, spd: e.stages.spd || 0, rebuff: { ...e.rebuff },
+          status: Object.keys(e.status), brkPhys: e.brk.phys > 0, brkSpec: e.brk.spec > 0 };
+        if (a.foes?.[p]) applyFoeStatus(e, a.foes[p]);
+      }
       let beforeBoosts = null;
       if (opt && opt.attack) {
         const kind = opt.kind === 'move' ? opt.move.cat : opt.kind;
@@ -159,7 +203,7 @@
         hits[hh.pos] = { avg: hh.d.avg, min: hh.d.min, max: hh.d.max, dealt: hh.d.zero ? 0 : hh.dealt, zero: hh.d.zero || null, pCrit: hh.d.pCrit, lines: hh.d.lines };
         dealt[hh.pos] += hits[hh.pos].dealt;
       }
-      steps.push({ action: a, unit: u, opt, beforeBoosts, hits, dmg: res.dmg, warn: plain(res.warn), events: plain(res.events), after: res.after });
+      steps.push({ action: a, unit: u, opt, beforeField, beforeFoes, beforeBoosts, hits, dmg: res.dmg, warn: plain(res.warn), events: plain(res.events), after: res.after });
     }
     st.cfg.critAssume = critDefault;
 
@@ -175,5 +219,5 @@
     };
   }
 
-  return { POS, REGIONS, CIRCLE_CAT, WEATHER, TERRAIN, actionsOf, profileOf, run };
+  return { AILMENTS, migrateFoeStatus, POS, REGIONS, CIRCLE_CAT, WEATHER, TERRAIN, actionsOf, profileOf, run };
 });
