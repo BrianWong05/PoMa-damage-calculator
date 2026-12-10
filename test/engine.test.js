@@ -1,0 +1,468 @@
+// node test/engine.test.js — 引擎單元測試（公式文件的實例 + 道館資料）
+const assert = require('assert');
+const path = require('path');
+const E = require(path.join(__dirname, '..', 'engine.js'));
+const G = require(path.join(__dirname, '..', 'data', 'gym5.js'));
+
+let pass = 0;
+function t(name, fn) {
+  try { fn(); pass++; console.log('ok  ', name); }
+  catch (e) { console.log('FAIL', name, '\n     ', e.message); process.exitCode = 1; }
+}
+
+// 只有一個攻擊招式的測試拍組
+function testPair(move, extra) {
+  return Object.assign({
+    id: 'test', name: '測試', short: '測試', type: 'fighting', role: 'strikeP', exRole: null, tags: [],
+    stats: { hp: [1, 1, 1, 1, 1, 1, 1], atk: [1, 1, 1, 1, 1, 1, 1], def: [1, 1, 1, 1, 1, 1, 1], spa: [1, 1, 1, 1, 1, 1, 1], spd: [1, 1, 1, 1, 1, 1, 1], spe: [1, 1, 1, 1, 1, 1, 1] },
+    moves: [move], sync: { id: 1, name: 's', group: 'sync', type: 'fighting', cat: 'phys', power: 100, target: 'opp1' }, passives: [], grid: [],
+  }, extra || {});
+}
+function battle(pair, over) {
+  return E.createBattle(Object.assign({ gym: G, leader: 'brock', round: 1, tickets: 3, team: [{ pairId: 'test', level: 1, moveLevel: 1 }, null, null], pairs: { test: pair } }, over || {}));
+}
+
+t('StDk 實例（Ethan）：威力 63、特攻 473、特防 78 → 171…191', () => {
+  const mv = { id: 2, name: '噴射火焰', group: 'move', type: 'fire', cat: 'spec', power: 63, acc: 100, gauge: 2, target: 'opp1' };
+  const st = battle(testPair(mv));
+  st.syncBuff = 0;
+  const u = st.units[0];
+  u.base.spa = 473;
+  st.enemies.center.spd = 78;
+  const d = E.calcDamage(st, u, mv, 'center', { forceCrit: false });
+  assert.strictEqual(d.min, 171);
+  assert.strictEqual(d.max, 191);
+});
+
+t('StDk 實例（Wallace）：威力 1297、特攻 664、特防 77、要害×效果絕佳×場地 → 最高 25,165', () => {
+  const mv = { id: 3, name: '鏡面反射', group: 'move', type: 'fighting', cat: 'spec', power: 1297, acc: 100, gauge: 2, target: 'opp1' };
+  const st = battle(testPair(mv));
+  st.syncBuff = 0;
+  const u = st.units[0];
+  u.base.spa = 664;
+  st.enemies.center.spd = 77;
+  st.field.terrain = { type: 'fighting', until: Infinity };
+  const d = E.calcDamage(st, u, mv, 'center', { forceCrit: true });
+  assert.strictEqual(d.max, 25165);
+  assert.strictEqual(d.min, 22648);
+});
+
+t('招式等級：400 → 480、198 → 237；速戰型超覺醒 4 的寶可夢招式 ×1.6', () => {
+  assert.strictEqual(E.powerAtLevel(400, 5, 0, 'sprint', 'move'), 480);
+  assert.strictEqual(E.powerAtLevel(198, 5, 0, 'sprint', 'move'), 237);
+  assert.strictEqual(E.powerAtLevel(200, 3, 0, 'sprint', 'sync'), 220);
+  assert.strictEqual(E.powerAtLevel(400, 5, 4, 'sprint', 'move'), 640);
+  assert.strictEqual(E.powerAtLevel(200, 5, 4, 'sprint', 'sync'), 280);
+});
+
+t('下降抗性 5：防禦 −6 → ×0.775，−2 → ×0.855；抗性 3：−6 → ×0.685', () => {
+  assert.ok(Math.abs(E.stageMult(-6, 5) - 0.775) < 1e-9);
+  assert.ok(Math.abs(E.stageMult(-2, 5) - 0.855) < 1e-9);
+  assert.ok(Math.abs(E.stageMult(-6, 3) - 0.685) < 1e-9);
+  assert.strictEqual(E.stageMult(6, 5), 1.8);
+});
+
+t('能力值內插：彩豆 Lv150 攻擊 472、Lv140 448', () => {
+  const atk = [16, 75, 132, 352, 400, 448, 592];
+  assert.strictEqual(Math.floor(E.statAtLevel(atk, 150)), 472);
+  assert.strictEqual(Math.floor(E.statAtLevel(atk, 140)), 448);
+});
+
+t('分數：額外對戰 4 打掉三隻 HP 總和 → 175,000；一半 → 87,500', () => {
+  const total = 22453200 + 2 * 11226600;
+  assert.strictEqual(E.scoreOf(G, 7, total), 175000);
+  assert.strictEqual(E.scoreOf(G, 7, total / 2), 87500);
+  assert.strictEqual(E.scoreOf(G, 7, total * 2), 175000);
+});
+
+t('規則：小剛額外對戰 4 有 A＋N＋S；特殊招式 0 傷害、非效果絕佳 0 傷害', () => {
+  const sp = { id: 4, name: '特攻', group: 'move', type: 'fighting', cat: 'spec', power: 100, acc: 100, gauge: 2, target: 'opp1' };
+  const wa = { id: 5, name: '水', group: 'move', type: 'water', cat: 'phys', power: 100, acc: 100, gauge: 2, target: 'opp1' };
+  const pair = testPair(sp); pair.moves.push(wa);
+  const st = battle(pair, { round: 7 });
+  assert.deepStrictEqual([...st.rules].sort(), ['A', 'N', 'S']);
+  assert.ok(E.calcDamage(st, st.units[0], sp, 'center').zero);
+  assert.ok(E.calcDamage(st, st.units[0], wa, 'center').zero);
+});
+
+t('規則 P：物理招式和物理拍組招式 0 傷害，特殊招式照常', () => {
+  const ph = { id: 8, name: '物理', group: 'move', type: 'fighting', cat: 'phys', power: 100, acc: 100, gauge: 2, target: 'opp1' };
+  const sp = { id: 9, name: '特殊', group: 'move', type: 'fighting', cat: 'spec', power: 100, acc: 100, gauge: 2, target: 'opp1' };
+  const pair = testPair(ph); pair.moves.push(sp);
+  const st = battle(pair);
+  assert.ok(!E.calcDamage(st, st.units[0], ph, 'center').zero);
+  st.rules.add('P');   // 第 5 次道館沒有這條規則，傷害計算頁可以自己加
+  assert.ok(/物理/.test(E.calcDamage(st, st.units[0], ph, 'center').zero));
+  assert.ok(E.calcDamage(st, st.units[0], pair.sync, 'center').zero);
+  assert.ok(!E.calcDamage(st, st.units[0], sp, 'center').zero);
+  assert.ok(E.RULE_ZH.P);
+});
+
+t('規則 B：對手沒有異常／妨害時 0 傷害，混亂後有傷害', () => {
+  const mv = { id: 6, name: '物理', group: 'move', type: 'fighting', cat: 'phys', power: 100, acc: 100, gauge: 2, target: 'opp1' };
+  const st = battle(testPair(mv), { round: 8 }); // 小剛額外對戰 5 = B＋
+  assert.ok(st.rules.has('B'));
+  assert.ok(E.calcDamage(st, st.units[0], mv, 'center').zero);
+  st.enemies.center.status.confusion = { until: Infinity, acts: Infinity };
+  assert.ok(!E.calcDamage(st, st.units[0], mv, 'center').zero);
+});
+
+t('小剛防禦不會降低；其他館主防禦下降抗性 5', () => {
+  const mv = { id: 7, name: '降防', group: 'move', type: 'fighting', cat: 'phys', power: 100, acc: 100, gauge: 1, target: 'oppAll', onHit: [{ op: 'stat', who: 'opps', stat: 'def', n: -2 }] };
+  const sim = E.simulate({ gym: G, leader: 'brock', round: 1, tickets: 3, team: [{ pairId: 'test', level: 200, moveLevel: 1 }, null, null], pairs: { test: testPair(mv) } }, [{ slot: 0, kind: 'move', moveId: 7 }]);
+  assert.strictEqual(sim.state.enemies.center.stages.def, 0);
+  const sim2 = E.simulate({ gym: G, leader: 'erika', round: 1, tickets: 3, team: [{ pairId: 'test', level: 200, moveLevel: 1 }, null, null], pairs: { test: testPair(mv) } }, [{ slot: 0, kind: 'move', moveId: 7 }]);
+  assert.strictEqual(sim2.state.enemies.center.stages.def, -2);
+  assert.strictEqual(sim2.state.enemies.center.mit.def, 5);
+});
+
+t('氣魄：3 張券開場 +5 → ×3.5；拍組招式後 +1', () => {
+  const mv = { id: 8, name: 'x', group: 'move', type: 'fighting', cat: 'phys', power: 100, acc: 100, gauge: 1, target: 'opp1' };
+  const sim = E.simulate({ gym: G, leader: 'brock', round: 7, tickets: 3, team: [{ pairId: 'test', level: 200, moveLevel: 1 }, null, null], pairs: { test: testPair(mv) }, config: { syncCdStart: 0 } }, [{ slot: 0, kind: 'sync', target: 'center' }]);
+  assert.strictEqual(sim.start.syncBuff, 5);
+  assert.strictEqual(sim.state.syncBuff, 6);
+});
+
+t('計量槽上限：規則 C 時 6 → 4', () => {
+  const mv = { id: 9, name: 'x', group: 'move', type: 'fighting', cat: 'phys', power: 100, acc: 100, gauge: 1, target: 'opp1' };
+  const st = battle(testPair(mv), { leader: 'brock', round: 9 }); // 額外對戰 6 = C＋
+  assert.ok(st.rules.has('C'));
+  assert.strictEqual(st.gaugeMax, 4);
+});
+
+t('多目標：3 隻 ×0.5、拍組招式不受影響；noSpread 不減', () => {
+  const mv = { id: 10, name: '全體', group: 'move', type: 'fighting', cat: 'phys', power: 100, acc: 100, gauge: 1, target: 'oppAll' };
+  const st = battle(testPair(mv));
+  st.syncBuff = 0;
+  st.units[0].base.atk = 400;
+  const one = E.calcDamage(st, st.units[0], mv, 'center', { nTargets: 1, forceCrit: false }).max;
+  const three = E.calcDamage(st, st.units[0], mv, 'center', { nTargets: 3, forceCrit: false }).max;
+  assert.ok(Math.abs(three / one - 0.5) < 0.02, `${three}/${one}`);
+  const ns = Object.assign({}, mv, { noSpread: true });
+  assert.strictEqual(E.calcDamage(st, st.units[0], ns, 'center', { nTargets: 3, forceCrit: false }).max, one);
+});
+
+t('下次物理招式威力增強每階 +40%，併入加算區', () => {
+  const mv = { id: 11, name: 'x', group: 'move', type: 'fighting', cat: 'phys', power: 100, acc: 100, gauge: 1, target: 'opp1' };
+  const st = battle(testPair(mv));
+  st.syncBuff = 0;
+  const u = st.units[0];
+  u.base.atk = 400;
+  const a = E.calcDamage(st, u, mv, 'center', { forceCrit: false }).max;
+  u.upNext.phys = 5;
+  const b = E.calcDamage(st, u, mv, 'center', { forceCrit: false }).max;
+  assert.ok(Math.abs(b / a - 3) < 0.01, `${b}/${a}`);
+});
+
+t('夏伯第3輪：晴天時寶可夢招式 ×0.5，拍組招式不受影響', () => {
+  const mv = { id: 12, name: 'x', group: 'move', type: 'rock', cat: 'phys', power: 100, acc: 100, gauge: 1, target: 'opp1' };
+  const pair = testPair(mv); pair.sync = { id: 13, name: 's', group: 'sync', type: 'rock', cat: 'phys', power: 100, target: 'opp1' };
+  const st = battle(pair, { leader: 'blaine', round: 3 });
+  st.syncBuff = 0;
+  const d = E.calcDamage(st, st.units[0], mv, 'center', { forceCrit: false });
+  assert.ok(d.lines.some(([, v]) => v.includes('晴天時攻擊招式威力↓５')));
+  const s = E.calcDamage(st, st.units[0], pair.sync, 'center', { forceCrit: false });
+  assert.ok(!s.lines.some(([, v]) => v.includes('晴天時攻擊招式威力↓５')));
+});
+
+t('娜姿：第2輪起物理傷害 ×2/3，擊中要害時無視', () => {
+  const mv = { id: 14, name: 'x', group: 'move', type: 'ghost', cat: 'phys', power: 100, acc: 100, gauge: 1, target: 'opp1' };
+  const st = battle(testPair(mv), { leader: 'sabrina', round: 2 });
+  st.syncBuff = 0;
+  st.units[0].base.atk = 400;
+  const n = E.calcDamage(st, st.units[0], mv, 'center', { forceCrit: false });
+  assert.ok(n.lines.some(([, v]) => v.includes('減輕物理')));
+  const c = E.calcDamage(st, st.units[0], mv, 'center', { forceCrit: true });
+  assert.ok(!c.lines.some(([, v]) => v.includes('減輕物理')));
+});
+
+// ───── 審查修正的回歸測試 ─────
+const sim1 = (pair, actions, over) => E.simulate(Object.assign({ gym: G, leader: 'brock', round: 1, tickets: 3, team: [{ pairId: 'test', level: 200, moveLevel: 1 }, null, null], pairs: { test: pair } }, over || {}), actions);
+const atk = { id: 20, name: 'a', group: 'move', type: 'fighting', cat: 'phys', power: 100, acc: 100, gauge: 1, target: 'opp1' };
+
+t('6★EX 攻擊型：拍組招式打對手全體、不減威力', () => {
+  const r = sim1(testPair(atk, { role: 'strikeP' }), [{ slot: 0, kind: 'sync', target: 'center' }], { team: [{ pairId: 'test', level: 200, moveLevel: 1, ex6: true }, null, null], config: { syncCdStart: 0 } });
+  assert.strictEqual(r.steps[0].hits.length, 3);
+  assert.strictEqual(r.steps[0].hits[0].d.avg, r.steps[0].hits[1].d.avg);
+});
+
+t('6★EX 場地型：第一次拍組招式前設定同屬性領域', () => {
+  const r = sim1(testPair(atk, { role: 'field' }), [{ slot: 0, kind: 'sync', target: 'center' }], { team: [{ pairId: 'test', level: 200, moveLevel: 1, ex6: true }, null, null], config: { syncCdStart: 0 } });
+  assert.ok(r.steps[0].hits[0].d.lines.some(([, v]) => v.includes('格鬥領域')));
+});
+
+t('6★EX 技術型：拍組招式威力 ×1.5 無條件捨去；EX 體系也有效', () => {
+  const pair = testPair(atk, { role: 'sprint', exRole: 'tech' });
+  pair.sync = { id: 21, name: 's', group: 'sync', type: 'fighting', cat: 'phys', power: 165, target: 'opp1' };
+  const st = E.createBattle({ gym: G, leader: 'brock', round: 1, tickets: 3, team: [{ pairId: 'test', level: 200, moveLevel: 4, exRole: true }, null, null], pairs: { test: pair } });
+  const d = E.calcDamage(st, st.units[0], pair.sync, 'center', { forceCrit: false });
+  assert.ok(d.lines[0][1].includes('283'), d.lines[0][1]); // floor(189 × 1.5) = 283
+});
+
+t('延續下來的畏縮 16 秒後解除，不會一直有效', () => {
+  const r = sim1(testPair(atk), [{ kind: 'wait', seconds: 30 }, { slot: 0, kind: 'move', moveId: 20, target: 'center' }], { enemyStart: { center: { hpPct: 100, stages: {}, status: ['flinch'] } } });
+  assert.ok(!r.steps[1].after.enemies.center.status.includes('flinch'));
+});
+
+t('最後一步是等待時也有狀態快照', () => {
+  const r = sim1(testPair(atk), [{ kind: 'wait', seconds: 3 }]);
+  assert.ok(r.steps[0].after && r.steps[0].after.enemies.center);
+});
+
+t('超過時間限制才出手的傷害不計入總傷害', () => {
+  const acts = Array.from({ length: 60 }, () => ({ slot: 0, kind: 'move', moveId: 20, target: 'center' }));
+  const r = sim1(testPair(atk), acts, { round: 4, tickets: 1 });
+  assert.ok(r.steps.some(s => s.late));
+  assert.ok(r.total < r.totalAll);
+  assert.strictEqual(r.total, r.steps.filter(s => !s.late).reduce((a, s) => a + s.dmg, 0));
+});
+
+t('效果絕佳時威力提升３只加寶可夢招式；寶可夢招式及拍組招式…↑３ 也加拍組招式', () => {
+  assert.strictEqual(E.LUCKY.superduper3.power[0].scope, 'move');
+  assert.strictEqual(E.LUCKY.superPowered3.power[0].scope, 'moveAndSync');
+});
+
+// ───── 對手行動 ─────
+const many = n => Array.from({ length: n }, () => ({ slot: 0, kind: 'move', moveId: 20, target: 'center' }));
+
+t('對手照招式順序出招；小剛第2輪起中央攻擊後我方速度−1', () => {
+  const r = sim1(testPair(atk), many(3), { round: 2, config: { enemyMode: 'actions' } });
+  const fa = r.steps.flatMap(s => s.foeActs);
+  assert.strictEqual(fa.length, 1);
+  assert.strictEqual(fa[0].mon, '大岩蛇');
+  assert.strictEqual(fa[0].move, '狂舞揮打');
+  assert.strictEqual(r.state.units[0].stages.spe, -1);
+});
+
+t('對手計量槽：上限 4 格，依還活著的對手速度累積，夠付輪到的招式才出招', () => {
+  const st = battle(testPair(atk));
+  const rate = 0.687 * (0.1 + (3 * 204 + 2 * 204 + 67) / 22500);
+  assert.ok(Math.abs(E.foeGaugeRate(st) - rate) < 1e-9, String(E.foeGaugeRate(st)));
+  assert.strictEqual(E.foePeek(st).pos, 'center');
+  assert.strictEqual(E.foePeek(st).cost, 2);          // 狂舞揮打 2 格
+  const r = sim1(testPair(atk), many(30), { round: 1 });
+  const i = r.steps.findIndex(s => s.foeActs.length);
+  assert.ok(i >= 0);
+  assert.ok(r.steps[i].t1 - r.steps[i].foeActs[0].sec >= 2 / rate - 1e-6, 'acted too early');
+  assert.ok(r.steps.every(s => s.after.foeGauge <= 4 + 1e-9));
+  // 左右都倒下時只剩中央的速度，計量槽變慢
+  st.enemies.left.ko = st.enemies.right.ko = true;
+  assert.ok(Math.abs(E.foeGaugeRate(st) - 0.687 * (0.1 + 3 * 67 / 22500)) < 1e-9);
+});
+
+t('對手麻痺時速度減半，計量槽變慢；等待時對手的計量槽夠了會先出招', () => {
+  const st = battle(testPair(atk));
+  const a = E.foeGaugeRate(st);
+  for (const e of Object.values(st.enemies)) e.status.paralysis = { until: Infinity, acts: Infinity };
+  assert.ok(E.foeGaugeRate(st) < a);
+  const r = sim1(testPair(atk), [{ kind: 'wait', seconds: 40 }], { round: 1 });
+  assert.ok(r.steps[0].foeActs.length >= 1, 'no enemy action during the wait');
+});
+
+t('隆隆岩的防禦強化Ｇ讓對手全體防禦+2（會影響我方傷害）', () => {
+  const r = sim1(testPair(atk), many(24), { round: 1 });
+  const moves = r.steps.flatMap(s => s.foeActs).map(a => a.mon + a.move);
+  assert.ok(moves.includes('隆隆岩防禦強化Ｇ'), moves.join(','));
+  assert.strictEqual(r.state.enemies.center.stages.def, 2);
+});
+
+t('對手拍組招式倒數 6：倒數到 0、我方再行動一次後，中央額外使出拍組招式', () => {
+  const r = sim1(testPair(atk), many(30), { round: 1 });
+  const fa = r.steps.flatMap(s => s.foeActs);
+  const i = fa.findIndex(a => a.sync);
+  assert.ok(i >= 6, 'sync at ' + i);
+  assert.strictEqual(fa[i].mon, '大岩蛇');
+  assert.strictEqual(fa[i].target, '測試');
+});
+
+t('對手招式時間：小剛的招式用逐招實測值，拍組招式約 1.5 秒', () => {
+  const r = sim1(testPair(atk), many(30), { round: 1 });
+  const fa = r.steps.flatMap(s => s.foeActs);
+  assert.strictEqual(fa.find(a => a.move === '尖石攻擊').sec, 7.6);
+  assert.strictEqual(fa.find(a => a.sync).sec, 1.5);
+});
+
+t('麻痺：該拍組的速度在計量槽公式裡減半', () => {
+  const st = battle(testPair(atk));
+  st.units[0].base.spe = 400;
+  const a = E.gaugeRate(st);
+  st.units[0].status.paralysis = { until: Infinity, acts: Infinity };
+  const b = E.gaugeRate(st);
+  assert.ok(Math.abs((a - 0.1) / (b - 0.1) - 2) < 0.02, `${a} ${b}`);
+});
+
+t('石盤「速度下降無效」擋下小剛的降速', () => {
+  const pair = testPair(atk); pair.passives = [{ name: '速度下降無效', statImmune: ['spe'] }];
+  const r = sim1(pair, many(3), { round: 2, config: { enemyMode: 'actions' } });
+  assert.strictEqual(r.steps.flatMap(s => s.foeActs).length, 1);
+  assert.strictEqual(r.state.units[0].stages.spe, 0);
+});
+
+t('我方畏縮中：要等到解除才能行動', () => {
+  const st = battle(testPair(atk));
+  st.units[0].status.flinch = { until: st.t + 10, acts: Infinity };
+  const t0 = st.t;
+  const r = E.act(st, { slot: 0, kind: 'move', moveId: 20, target: 'center' });
+  assert.ok(r.time - t0 >= 10 - 1e-6, `waited ${r.time - t0}`);
+  assert.ok(r.warn.some(w => w.includes('畏縮')));
+});
+
+// ───── 動畫時間＝基本＋效果提示 ─────
+t('動畫時間：基本動畫＋實際發生的效果提示（鬥陣、能力上升）', () => {
+  const mv = { id: 30, name: '設鬥陣', group: 'move', type: null, cat: 'status', power: 0, gauge: 1, target: 'allyField',
+    onUse: [{ op: 'circle', key: 'x', name: 'X鬥陣', cat: 'phys', tag: '格鬥' }, { op: 'stat', who: 'self', stat: 'atk', n: 1 }] };
+  const plain = { id: 31, name: '普通', group: 'move', type: null, cat: 'status', power: 0, gauge: 1, target: 'self' };
+  const pair = testPair(mv); pair.moves.push(plain);
+  const cfg = { animMove: 2, fxField: 1.5, fxStatUp: 0.7, foeActs: false };
+  const a = sim1(pair, [{ slot: 0, kind: 'move', moveId: 30 }], { config: cfg }).steps[0].animParts;
+  const b = sim1(pair, [{ slot: 0, kind: 'move', moveId: 31 }], { config: cfg }).steps[0].animParts;
+  assert.strictEqual(b.total, 2);
+  assert.ok(Math.abs(a.total - (2 + 1.5 + 0.7)) < 1e-9, JSON.stringify(a));
+});
+
+t('能力變化：同一個效果升兩個能力、或升兩階段，都只算一格；被動觸發的算在被動提示裡', () => {
+  const mk = (id, onUse) => ({ id, name: 'm' + id, group: 'move', type: null, cat: 'status', power: 0, gauge: 1, target: 'self', onUse });
+  const two = mk(40, [{ op: 'stat', who: 'self', stat: 'atk', n: 1 }, { op: 'stat', who: 'self', stat: 'spa', n: 1 }]);
+  const plus2 = mk(41, [{ op: 'stat', who: 'self', stat: 'atk', n: 2 }]);
+  const plain = mk(42, []);
+  const pair = testPair(two); pair.moves.push(plus2, plain);
+  const cfg = { animMove: 2, fxStatUp: 1.5, fxPassive: 0.6, foeActs: false };
+  const tot = (p, id) => sim1(p, [{ slot: 0, kind: 'move', moveId: id }], { config: cfg }).steps[0].animParts.total;
+  assert.strictEqual(tot(pair, 40), 3.5);   // 攻擊+1、特攻+1：2 + 1.5（不是 2 + 3.0）
+  assert.strictEqual(tot(pair, 41), 3.5);   // 攻擊+2：一樣 2 + 1.5
+  const pp = testPair(plain, { passives: [{ name: '招式後攻擊特攻提升', triggers: [{ on: 'afterMove', do: [{ op: 'stat', who: 'self', stat: 'atk', n: 1 }, { op: 'stat', who: 'self', stat: 'spa', n: 1 }] }] }] });
+  assert.ok(Math.abs(tot(pp, 42) - 2.6) < 1e-9);   // 2 + 被動一次 0.6
+});
+
+t('招式動畫可以逐招自訂', () => {
+  const cfg = { animMove: 2, foeActs: false, animOverrides: { 'test:20': 4.4 } };
+  const r = sim1(testPair(atk), [{ slot: 0, kind: 'move', moveId: 20, target: 'center' }], { config: cfg });
+  assert.strictEqual(r.steps[0].animParts.base, 4.4);
+  assert.strictEqual(r.steps[0].animParts.baseSrc, 'custom');
+});
+
+t('整招實測時間：[第一次, 之後]，不另加效果提示', () => {
+  const mv = { ...atk, onUse: [{ op: 'stat', who: 'self', stat: 'atk', n: 1 }], animTotal: [9, 6] };
+  const r = sim1(testPair(mv), [0, 1, 2].map(() => ({ slot: 0, kind: 'move', moveId: 20, target: 'center' })), { config: { foeActs: false } });
+  assert.deepStrictEqual(r.steps.map(s => s.animParts.total), [9, 6, 6]);
+  assert.ok(r.steps.every(s => s.animParts.whole));
+  const c = sim1(testPair(mv), [{ slot: 0, kind: 'move', moveId: 20, target: 'center' }], { config: { foeActs: false, animOverrides: { 'test:20': 7 } } });
+  assert.strictEqual(c.steps[0].animParts.total, 7);
+});
+
+// 威力 101、攻擊 201、防禦 1、一般屬性（不是效果絕佳）→ 基準 101 × 201 × 0.5 = 10150.5
+function gearSetup(slot, extra) {
+  const mv = { id: 50, name: '測試招式', group: 'move', type: 'normal', cat: 'phys', power: 101, acc: 100, gauge: 2, target: 'opp1' };
+  const sync = { id: 51, name: '測試拍組招式', group: 'sync', type: 'normal', cat: 'phys', power: 101, target: 'opp1' };
+  const st = battle(testPair(mv, Object.assign({ sync }, extra || {})), { team: [Object.assign({ pairId: 'test', level: 1, moveLevel: 1 }, slot), null, null] });
+  st.syncBuff = 0;
+  st.units[0].base.atk = 201;
+  st.enemies.center.def = 1;
+  const max = (move, opts) => E.calcDamage(st, st.units[0], move, 'center', Object.assign({ forceCrit: false }, opts || {})).max;
+  return { st, mv, sync, max };
+}
+
+t('裝備加成：招式用的只加招式，拍組招式用的只加拍組招式，極巨化招式都不加', () => {
+  const none = gearSetup({});
+  assert.strictEqual(none.max(none.mv), 10150);
+  assert.strictEqual(none.max(none.sync), 10150);
+  const both = gearSetup({ gearPct: 20, gearSyncPct: 10 });
+  assert.strictEqual(both.max(both.mv), 12180);     // 10150.5 × 1.2
+  assert.strictEqual(both.max(both.sync), 11165);   // 10150.5 × 1.1
+  assert.strictEqual(both.max({ ...both.mv, id: 52, group: 'max' }), 10150);
+  const moveOnly = gearSetup({ gearPct: 20 });
+  assert.strictEqual(moveOnly.max(moveOnly.sync), 10150);
+  const syncOnly = gearSetup({ gearSyncPct: 10 });
+  assert.strictEqual(syncOnly.max(syncOnly.mv), 10150);
+  const add = gearSetup({ gearPct: 20, gearSyncPct: 10 });
+  add.st.cfg.gearMode = 'additive';
+  assert.strictEqual(add.max(add.mv), 12160);       // 併入加算區：floor(101 × 1.2) = 121 → 121 × 201 × 0.5
+  assert.strictEqual(add.max(add.sync), 11155);     // floor(101 × 1.1) = 111 → 111 × 201 × 0.5
+});
+
+t('兩個目標分攤是 2/3（不是 0.6666）', () => {
+  const g = gearSetup({});
+  g.st.units[0].base.atk = 203;                             // 101 × 203 × 0.5 = 10251.5
+  assert.strictEqual(g.max(g.mv, { nTargets: 2 }), 6834);   // × 2/3 = 6834.33；0.6666 會變 6833
+  assert.strictEqual(g.max(g.mv, { nTargets: 3 }), 5125);
+});
+
+t('單發傷害上限 9,999,999，連續攻擊每一發各自封頂', () => {
+  const g = gearSetup({});
+  g.st.units[0].base.atk = 30000;
+  const big = { ...g.mv, id: 53, power: 1000 };                // 1000 × 30000 × 0.5 = 15,000,000
+  const d = E.calcDamage(g.st, g.st.units[0], big, 'center', { forceCrit: false });
+  assert.deepStrictEqual([d.min, d.max, d.avg], [9999999, 9999999, 9999999]);
+  assert.ok(d.lines.some(l => l[0] === '單發傷害上限'));
+  const two = E.calcDamage(g.st, g.st.units[0], { ...big, id: 54, hits: 2 }, 'center', { forceCrit: false });
+  assert.strictEqual(two.max, 19999998);
+  const small = E.calcDamage(g.st, g.st.units[0], g.mv, 'center', { forceCrit: false });
+  assert.ok(!small.lines.some(l => l[0] === '單發傷害上限'));
+});
+
+// ───── 能力值：6★EX 與潛力（遊戲表 TrainerBuildupParameter / ExRoleStatusUp） ─────
+const totals = u => Object.fromEntries(Object.keys(u.flat).map(k => [k, u.base[k] + u.flat[k]]));
+
+t('6★EX 本身不加體系能力值；5★ 階段的潛力 20 級自動算滿（每級 HP +5、其他 +2）', () => {
+  const pair = testPair(atk, { role: 'sprint', exRole: 'field' });
+  const plain = E.buildUnit(pair, { level: 200 }, 0);
+  assert.deepStrictEqual(totals(plain), { hp: 1, atk: 1, def: 1, spa: 1, spd: 1, spe: 1 });
+  const ex = E.buildUnit(pair, { level: 200, ex6: true }, 0);
+  assert.deepStrictEqual(totals(ex), { hp: 101, atk: 41, def: 41, spa: 41, spd: 41, spe: 41 });   // 速戰型的速度 +40 不會再加一次
+  const exRole = E.buildUnit(pair, { level: 200, ex6: true, exRole: true }, 0);
+  assert.deepStrictEqual(totals(exRole), { hp: 161, atk: 41, def: 61, spa: 41, spd: 61, spe: 81 });   // EX 體系（場地型）照舊
+});
+
+t('潛力欄位：6★EX 以前用了幾個；勾了 6★EX 就沒有潛力可填', () => {
+  const pair = testPair(atk);
+  assert.deepStrictEqual(totals(E.buildUnit(pair, { level: 200, potential: 7 }, 0)), { hp: 36, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 });
+  assert.strictEqual(E.potentialMax(pair, { ex6: true }), 0);
+  // 6★EX 之後沒有第二段：舊存檔裡填的數字不算，和潛力 0 一樣（★5 階段的 20 個照樣算滿）
+  assert.deepStrictEqual(totals(E.buildUnit(pair, { level: 200, ex6: true, potential: 20 }, 0)), { hp: 101, atk: 41, def: 41, spa: 41, spd: 41, spe: 41 });
+  assert.strictEqual(totals(E.buildUnit(pair, { level: 200, potential: 99 }, 0)).atk, 41);   // 超過 20 當 20
+});
+
+t('潛力：天生 3★／4★ 的拍組，6★EX 以前每級只有 HP +2、其他 +1，階段也比較多', () => {
+  const four = testPair(atk, { rarity: 4 }), three = testPair(atk, { rarity: 3 });
+  assert.strictEqual(E.potentialMax(testPair(atk), {}), 20);
+  assert.strictEqual(E.potentialMax(four, {}), 40);           // 4★、5★ 兩個階段
+  assert.strictEqual(E.potentialMax(three, {}), 60);          // 3★、4★、5★ 三個階段
+  assert.strictEqual(E.potentialMax(three, { ex6: true }), 0);
+  assert.deepStrictEqual(totals(E.buildUnit(four, { level: 200, potential: 30 }, 0)), { hp: 61, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 });
+  assert.strictEqual(totals(E.buildUnit(four, { level: 200, potential: 99 }, 0)).atk, 41);   // 超過 40 當 40
+  // 6★EX：前面的階段算滿（4★：40 個、3★：60 個），之後沒有東西可以再加
+  assert.deepStrictEqual(totals(E.buildUnit(four, { level: 200, ex6: true }, 0)), { hp: 81, atk: 41, def: 41, spa: 41, spd: 41, spe: 41 });
+  assert.deepStrictEqual(totals(E.buildUnit(three, { level: 200, ex6: true, potential: 20 }, 0)), { hp: 121, atk: 61, def: 61, spa: 61, spd: 61, spe: 61 });
+});
+
+t('彩豆 Lv200、超覺醒 1、6★EX、潛力 0、石盤攻擊 +20 → 攻擊 711', () => {
+  const bea = require(path.join(__dirname, '..', 'data', 'pairs', '10250800000.js'));
+  const mine = [0, 1, 2, 3, 4, 5, 10, 11, 23, 24, 25, 28, 29, 30, 31, 34, 35, 39, 41];   // 格子編號末三碼
+  const grid = bea.grid.filter(c => mine.includes(c.cell % 1000)).map(c => c.cell);
+  const u = E.buildUnit(bea, { level: 200, moveLevel: 5, sa: 1, ex6: true, exRole: true, potential: 0, grid }, 0);
+  assert.strictEqual(u.base.atk, 651);              // floor(592 × 1.1)：超覺醒只乘等級基礎值
+  assert.strictEqual(totals(u).atk, 711);           // 651 + 潛力 40 + 石盤 20
+});
+
+// 遊戲內文：防禦鬥陣「提高我方全體拍組的招式和拍組招式威力」，每多 1 對再加；數值照日文 wiki 的 (21＋對數)÷20
+t('防禦鬥陣：物理、特殊招式和拍組招式都變強（1 對 ×1.1、2 對 ×1.15、3 對 ×1.2），極巨化招式不算', () => {
+  const ph = { id: 50, name: '物理', group: 'move', type: 'fighting', cat: 'phys', power: 100, acc: 100, gauge: 2, target: 'opp1' };
+  const sp = { id: 51, name: '特殊', group: 'move', type: 'fighting', cat: 'spec', power: 100, acc: 100, gauge: 2, target: 'opp1' };
+  const mx = { id: 52, name: '極巨', group: 'max', type: 'fighting', cat: 'phys', power: 100, target: 'opp1' };
+  const st = battle(testPair(ph));
+  const u = st.units[0];
+  u.base.atk = u.base.spa = 5000; st.syncBuff = 0;
+  const dmg = mv => E.calcDamage(st, u, mv, 'center', { forceCrit: false }).max;
+  const moves = [ph, sp, u.sync], base = moves.map(dmg), maxBase = dmg(mx);
+  for (const [level, mult] of [[1, 1.1], [2, 1.15], [3, 1.2], [4, 1.2]]) {
+    st.field.circles = { d: { key: 'd', name: '測試鬥陣（防禦）', cat: 'def', level } };
+    moves.forEach((mv, i) => assert.ok(Math.abs(dmg(mv) / base[i] - mult) < 0.002, `${mv.name} ${level} 對：${dmg(mv) / base[i]}`));
+    assert.strictEqual(dmg(mx), maxBase);
+  }
+  // 和物理鬥陣同時存在時相乘
+  st.field.circles = { d: { key: 'd', name: '防', cat: 'def', level: 1 }, p: { key: 'p', name: '物', cat: 'phys', level: 1 } };
+  assert.ok(Math.abs(dmg(ph) / base[0] - 1.1 * 1.2) < 0.002);
+  assert.ok(Math.abs(dmg(sp) / base[1] - 1.1) < 0.002);
+});
+
+console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);
