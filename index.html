@@ -213,10 +213,12 @@ button.hex:focus-visible::before { inset: 4px; }
 @media (min-width: 60rem) {
   .act { grid-template-columns: 1.75rem minmax(0, 13rem) minmax(0, 1.3fr) minmax(0, 1.8fr) auto; grid-template-areas: "n who mv opt del" "res res res res res" "notes notes notes notes notes" "foot foot foot foot foot" "more more more more more"; padding-inline: var(--space-sm); }
 }
-.res { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2xs); }
+.res { display: grid; align-items: start; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2xs); }
 .cell { min-width: 0; padding: var(--space-3xs) var(--space-2xs); border-radius: var(--radius-row); background: var(--color-paper); }
 .cell small { display: block; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; }
 .cell b { display: block; font-family: var(--font-display); font-weight: 400; font-variant-numeric: tabular-nums; font-size: var(--text-num); line-height: 1.3; white-space: nowrap; }
+@media (max-width: 39.99rem) { .res { grid-template-columns: minmax(0, 1fr); } }
+.foe-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: var(--space-2xs); }
 .cell.is-none b { color: var(--color-muted); }
 @media (min-width: 60rem) { .cell { padding-inline: var(--space-xs); } }
 .notes { display: grid; gap: var(--space-4xs); font-size: var(--text-sm); color: var(--color-muted); }
@@ -309,12 +311,12 @@ function shape(d) {
     rules: Array.isArray(d.rules) ? RULE_ORDER.filter(c => d.rules.includes(c)) : null,
     seMode: d.seMode === 'additive' || d.seMode === 'multiply' ? d.seMode : null,
     team: [0, 1, 2].map(i => { const t = arr(d.team)[i]; return t && PAIRS[t.pairId] ? { ...blankSlot(t.pairId), ...t, grid: arr(t.grid), extra: obj(t.extra) } : null; }),
-    foes: Object.fromEntries(POS.map(p => { const f = obj(obj(d.foes)[p]); return [p, { ...f, rebuff: obj(f.rebuff) }]; })),
+    foes: Object.fromEntries(POS.map(p => { const f = M.migrateFoeStatus(obj(obj(d.foes)[p])); return [p, { ...f, rebuff: obj(f.rebuff) }]; })),
     allies: [0, 1, 2].map(i => obj(arr(d.allies)[i])),
     field: (({ circlePhys, circleSpec, circleDef, ...f }) => (f.circles == null ? f : { ...f, circles: arr(f.circles)
       .filter(c => c && M.REGIONS.some(r => r[1] === c.region) && M.CIRCLE_CAT[c.cat])
       .map(c => ({ region: c.region, cat: c.cat, level: Math.min(3, Math.max(1, Number(c.level) || 1)) })) }))(obj(d.field)),
-    actions: arr(d.actions).filter(a => a && [0, 1, 2].includes(a.slot)),
+    actions: arr(d.actions).filter(a => a && [0, 1, 2].includes(a.slot)).map(a => a.foes ? { ...a, foes: Object.fromEntries(Object.entries(a.foes).map(([p, f]) => [p, M.migrateFoeStatus(obj(f))])) } : a),
     bench: obj(d.bench),
   };
 }
@@ -443,7 +445,7 @@ function foeCard(R, p) {
   if (f.present) {
     body.push(h('div', { class: 'rowc' }, h('span', { class: 'lab' }, '開場時的 HP %'), numIn(`foe:${p}:hp`, `${POS_ZH[p]}開場時的 HP %`, o.hpPct == null ? 100 : o.hpPct, 1, 100, v => { o.hpPct = v; }, 0.1)));
     const reb = o.rebuff;
-    const changed = ['def', 'spd', 'brkPhys', 'brkSpec', 'status'].filter(k => o[k] != null).length + Object.keys(reb).length;
+    const changed = ['def', 'spd', 'brkPhys', 'brkSpec', 'ailment', ...E.INTERFERENCE].filter(k => o[k] != null).length + Object.keys(reb).length;
     body.push(more(`foe:${p}:start`, '開場狀態', changed ? `改了 ${changed} 項` : '照開場', () => {
       const rows = [];
       const stage = (key, label, min, hint) => rows.push(ovRow(label, o[key] != null, sgn(b[key]),
@@ -457,8 +459,11 @@ function foeCard(R, p) {
           stepper(`foe:${p}:reb:${t}`, `${POS_ZH[p]}・${E.TYPE_ZH[t]}抵抗`, reb[t] != null ? reb[t] : bv, -3, 3, v => ovSet(reb, t, v, bv), { signed: true })));
       }
       rows.push(h('div', { class: 'line' }, cats.includes('phys') ? flag('brkPhys', '物理爆擊狀態') : null, cats.includes('spec') ? flag('brkSpec', '特殊爆擊狀態') : null));
-      rows.push(ovRow('異常／妨害', o.status != null, b.status ? E.STATUS_ZH[b.status] : '無',
-        sel(`foe:${p}:status`, `${POS_ZH[p]}・異常／妨害`, o.status != null ? o.status : b.status, [['', '無'], ...Object.entries(E.STATUS_ZH)], v => ovSet(o, 'status', v, b.status))));
+      const ailment = b.status.find(k => M.AILMENTS.includes(k)) || '';
+      rows.push(ovRow('異常狀態', o.ailment != null, E.STATUS_ZH[ailment] || '無',
+        sel(`foe:${p}:ailment`, `${POS_ZH[p]}・異常狀態`, o.ailment ?? ailment, [['', '無'], ...M.AILMENTS.map(k => [k, E.STATUS_ZH[k]])], v => ovSet(o, 'ailment', v, ailment))));
+      rows.push(h('div', { class: 'rowc' }, h('span', { class: 'lab' }, '妨害狀態'),
+        h('div', { class: 'line' }, E.INTERFERENCE.map(k => chk(`foe:${p}:${k}`, E.STATUS_ZH[k], o[k] ?? b.status.includes(k), v => ovSet(o, k, v, b.status.includes(k)))))));
       return rows;
     }, true));
   }
@@ -563,9 +568,9 @@ function fieldStrip(R) {
 }
 
 // 鬥陣：照地區分開。同地區同類只能有一個；同類不同地區可以同時在場上，倍率相乘
-function circleList(R) {
-  const o = S.field, b = R.base.circles, cur = o.circles || b;
-  const set = list => { if (JSON.stringify(list) === JSON.stringify(b)) delete o.circles; else o.circles = list; };
+function circleList(R, o = S.field, b = R.base.circles, prefix = 'field', update) {
+  const cur = o.circles || b;
+  const set = update || (list => { if (JSON.stringify(list) === JSON.stringify(b)) delete o.circles; else o.circles = list; });
   const id = c => c.region + '|' + c.cat;
   const nameOf = c => `${c.region}鬥陣（${M.CIRCLE_CAT[c.cat]}）`;
   const lvOf = region => Math.min(3, Math.max(1, R.regionCount[region]));
@@ -583,20 +588,20 @@ function circleList(R) {
     const free = kinds.filter(k => !used.includes(id(k)));
     const k = free.find(x => x.cat === 'def' || R.profile.cats.includes(x.cat)) || free[0];
     set([...cur, { ...k, level: lvOf(k.region) }]);
-    focusNext = `field:circle:${cur.length}:region`;
+    focusNext = `${prefix}:circle:${cur.length}:region`;
   };
   const baseText = b.length ? b.map(c => `${nameOf(c)} ${c.level} 對`).join('、') : '無';
   return h('div', { class: 'circles' },
-    h('p', { class: 'circles-h' }, '鬥陣', o.circles ? h('small', null, `開場是 ${baseText}`) : null),
+    h('p', { class: 'circles-h' }, '鬥陣', o.circles ? h('small', null, `${update ? '沿用' : '開場是'} ${baseText}`) : null),
     cur.length ? h('ul', { class: 'cl' }, cur.map((c, i) => h('li', { class: 'crow' },
-      sel(`field:circle:${i}:region`, `第 ${i + 1} 個鬥陣・地區`, c.region, regionOpts(i, c),
+      sel(`${prefix}:circle:${i}:region`, `第 ${i + 1} 個鬥陣・地區`, c.region, regionOpts(i, c),
         v => { set(cur.map((x, j) => (j === i ? { ...x, region: v, level: v === c.region ? c.level : lvOf(v) } : x))); }),
-      seg(`field:circle:${i}:cat`, `第 ${i + 1} 個鬥陣・種類`, c.cat, Object.entries(M.CIRCLE_CAT).map(([k, t]) => [k, t, takenBy(i, c.region, k)]),
+      seg(`${prefix}:circle:${i}:cat`, `第 ${i + 1} 個鬥陣・種類`, c.cat, Object.entries(M.CIRCLE_CAT).map(([k, t]) => [k, t, takenBy(i, c.region, k)]),
         v => { set(cur.map((x, j) => (j === i ? { ...x, cat: v } : x))); }),
-      seg(`field:circle:${i}:lv`, `第 ${i + 1} 個鬥陣・拍組數`, c.level, [[1, '1 對'], [2, '2 對'], [3, '3 對']], v => { set(cur.map((x, j) => (j === i ? { ...x, level: Number(v) } : x))); }),
-      h('button', { type: 'button', class: 'btn is-icon', 'aria-label': `移除${nameOf(c)}`, 'data-fk': `field:circle:${i}:del`,
-        onclick: () => { set(cur.filter((x, j) => j !== i)); focusNext = 'field:circle:add'; render(); } }, '✕')))) : h('p', { class: 'note' }, '場上沒有鬥陣。'),
-    h('button', { type: 'button', class: 'btn', 'data-fk': 'field:circle:add', disabled: used.length >= kinds.length, onclick: () => { add(); render(); } }, '加一個鬥陣'));
+      seg(`${prefix}:circle:${i}:lv`, `第 ${i + 1} 個鬥陣・拍組數`, c.level, [[1, '1 對'], [2, '2 對'], [3, '3 對']], v => { set(cur.map((x, j) => (j === i ? { ...x, level: Number(v) } : x))); }),
+      h('button', { type: 'button', class: 'btn is-icon', 'aria-label': `移除${nameOf(c)}`, 'data-fk': `${prefix}:circle:${i}:del`,
+        onclick: () => { set(cur.filter((x, j) => j !== i)); focusNext = `${prefix}:circle:add`; render(); } }, '✕')))) : h('p', { class: 'note' }, '場上沒有鬥陣。'),
+    h('button', { type: 'button', class: 'btn', 'data-fk': `${prefix}:circle:add`, disabled: used.length >= kinds.length, onclick: () => { add(); render(); } }, '加一個鬥陣'));
 }
 
 // ── 行動清單的一筆 ──
@@ -631,6 +636,97 @@ function legacyBoostNotice() {
     }) }, '清除舊開場增強'));
 }
 
+function actionFoeStatus(R, s, idx, p) {
+  const a = s.action, before = s.beforeFoes[p];
+  if (!before) return null;
+  const name = `${POS_ZH[p]}・${R.foes[p].mon}`;
+  const overrides = a.foes?.[p] || {};
+  const changed = Object.keys(overrides).filter(k => k !== 'rebuff').length + Object.keys(overrides.rebuff || {}).length;
+  return more(`act:${a.id}:foes:${p}`, '出招前狀態', changed ? `已改 ${changed} 項` : '沿用', () => {
+    function setOverride(key, value, group) {
+      if (value == null) {
+        const target = group ? overrides[group] : overrides;
+        delete target[key];
+        if (group && !Object.keys(target).length) delete overrides[group];
+        if (!Object.keys(overrides).length) delete a.foes[p];
+        if (!Object.keys(a.foes).length) delete a.foes;
+      } else {
+        a.foes ||= {};
+        const foe = a.foes[p] ||= {};
+        const target = group ? (foe[group] ||= {}) : foe;
+        target[key] = value;
+      }
+    }
+    function control(key, label, current, choices, group) {
+      const value = group ? overrides[group]?.[key] : overrides[key];
+      return fld(label, sel(`act:${a.id}:${p}:${key}`, `第 ${idx + 1} 筆・${name}・${label}`, value ?? 'inherit',
+        [['inherit', `沿用（${current}）`], ...choices], v => setOverride(key, v === 'inherit' ? null : choices.find(([option]) => String(option) === v)[0], group)));
+    }
+    function flag(key, label, inherited) {
+      const fk = `act:${a.id}:${p}:${key}`;
+      return h('div', { class: 'line' },
+        chk(fk, label, overrides[key] ?? inherited, checked => setOverride(key, checked)),
+        overrides[key] != null ? h('button', { type: 'button', class: 'btn',
+          'aria-label': `第 ${idx + 1} 筆・${name}・沿用${label}`,
+          onclick: () => { setOverride(key, null); focusNext = fk; render(); } }, '沿用') : null);
+    }
+    const stages = (min, max) => Array.from({ length: max - min + 1 }, (_, i) => [min + i, sgn(min + i)]);
+    const fk = `act:${a.id}:foes:${p}:group`;
+    const group = S.det[fk] || 'status';
+    let fields;
+    if (group === 'defense') {
+      fields = [
+        control('def', '防禦階段', sgn(before.def), stages(R.foes[p].defDropImmune ? 0 : -6, 6)),
+        control('spd', '特防階段', sgn(before.spd), stages(-6, 6)),
+        ...R.profile.types.map(t => control(t, E.TYPE_ZH[t] + '抵抗', sgn(before.rebuff[t] || 0), stages(-3, 3), 'rebuff'))];
+    } else if (group === 'break') {
+      fields = [
+        flag('brkPhys', '物理爆擊狀態', before.brkPhys),
+        flag('brkSpec', '特殊爆擊狀態', before.brkSpec)];
+    } else {
+      fields = [
+        control('ailment', '異常狀態', E.STATUS_ZH[before.status.find(k => M.AILMENTS.includes(k))] || '無', [['', '清除'], ...M.AILMENTS.map(k => [k, E.STATUS_ZH[k]])]),
+        ...E.INTERFERENCE.map(k => flag(k, E.STATUS_ZH[k], before.status.includes(k)))];
+    }
+    return [
+      seg(fk, `${name}・設定類別`, group, [['status', '狀態'], ['defense', '防禦／抵抗'], ['break', '爆擊']], v => { S.det[fk] = v; }),
+      h('div', { class: 'foe-fields' }, fields)];
+
+  });
+}
+
+function actionField(R, s, idx) {
+  const a = s.action, b = s.beforeField, o = a.field || {};
+  const prefix = `act:${a.id}:field`;
+  function set(key, value) {
+    if (value != null) (a.field ||= {})[key] = value;
+    else if (a.field) {
+      delete a.field[key];
+      if (!Object.keys(a.field).length) delete a.field;
+    }
+  }
+  function choice(key, label, choices) {
+    const inherited = choices.find(([v]) => v === b[key])?.[1] ?? b[key];
+    return fld(label, sel(`${prefix}:${key}`, `第 ${idx + 1} 筆・${label}`, o[key] ?? '',
+      [['', `沿用（${inherited}）`], ...choices], v => set(key, v === '' ? null : key === 'syncBuff' ? Number(v) : v)));
+  }
+  function reset(key, label) {
+    return o[key] != null ? h('button', { type: 'button', class: 'btn', 'aria-label': `沿用${label}`,
+      onclick: () => { set(key, null); render(); } }, '沿用') : null;
+  }
+  function flag(key, label) {
+    return h('div', { class: 'line' }, chk(`${prefix}:${key}`, label, o[key] ?? b[key], v => set(key, v)), reset(key, label));
+  }
+  const count = Object.keys(o).length;
+  return more(prefix, '出招前的場上狀態', count ? `已改 ${count} 項` : '沿用', () => [
+    h('div', { class: 'foe-fields' },
+      choice('weather', '天氣', Object.entries(M.WEATHER)), choice('terrain', '場地', Object.entries(M.TERRAIN)),
+      choice('zone', '領域', [['none', '無'], ...Object.entries(E.TYPE_ZH).flatMap(([k, t]) => [[k, t + '領域'], [k + '+ex', 'EX ' + t + '領域']])]),
+      choice('syncBuff', '氣魄', Array.from({ length: 21 }, (_, i) => [i, String(i)]))),
+    h('div', { class: 'line' }, flag('cheer', '有聲援'), flag('oppPhysDR', '對手物理減傷'), flag('oppSpecDR', '對手特殊減傷')),
+    circleList(R, o, b.circles, prefix, list => set('circles', list)), reset('circles', '鬥陣')]);
+}
+
 function actRow(R, s, idx) {
   const a = s.action, u = s.unit, opts = u ? M.actionsOf(u) : [], o = s.opt;
   const who = sel(`act:${a.id}:slot`, `第 ${idx + 1} 筆・誰行動`, a.slot, [0, 1, 2].map(i => [i, R.units[i] ? R.units[i].name : `${SLOT_ZH[i]}（空位）`, !R.units[i] && i !== a.slot]), v => { a.slot = Number(v); a.key = ''; delete a.boosts; });
@@ -652,9 +748,10 @@ function actRow(R, s, idx) {
     h('div', { class: 'who' }, who), h('div', { class: 'mv' }, mv),
     tg || flags ? h('div', { class: 'opt' }, tg, flags) : null,
     h('button', { type: 'button', class: 'btn is-icon del', 'aria-label': `刪除第 ${idx + 1} 筆`, 'data-fk': `act:${a.id}:del`, onclick: () => { S.actions.splice(idx, 1); render(); } }, '✕'),
-    s.beforeBoosts ? h('div', { class: 'damage' }, actionBoosts(a, s.beforeBoosts, idx),
-      h('div', { class: 'res' }, POS.map(p => h('div', { class: 'cell' + (s.hits[p] ? '' : ' is-none') }, h('small', null, `${POS_ZH[p]} ${R.foes[p].mon}`),
-        h('b', null, s.hits[p] ? (s.hits[p].zero ? '0' : fmt(s.hits[p].min)) : '—'))))) : null,
+    h('div', { class: 'damage' }, o ? actionField(R, s, idx) : null, s.beforeBoosts ? actionBoosts(a, s.beforeBoosts, idx) : null,
+      o ? h('div', { class: 'res' }, POS.map(p => h('div', { class: 'cell' + (s.hits[p] ? '' : ' is-none') }, h('small', null, `${POS_ZH[p]} ${R.foes[p].mon}`),
+        s.beforeBoosts ? h('b', null, s.hits[p] ? (s.hits[p].zero ? '0' : fmt(s.hits[p].min)) : '—') : null,
+        actionFoeStatus(R, s, idx, p)))) : null),
     s.warn.length || (!o || !o.attack) && s.events.length ? h('div', { class: 'notes' },
       (!o || !o.attack) && s.events.length ? h('p', null, s.events.slice(0, 2).join('；')) : null, s.warn.map(w => h('p', { class: 'warn' }, '注意：' + w))) : null,
     h('div', { class: 'foot' },
