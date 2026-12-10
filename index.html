@@ -255,7 +255,7 @@ button.hex:focus-visible::before { inset: 4px; }
 <body>
 <main id="app"></main>
 
-<!-- 新增拍組時，這裡和 index.html 都要加一行 -->
+<!-- 新增拍組時，這裡和 simulator.html 都要加一行 -->
 <script src="engine.js" charset="utf-8"></script>
 <script src="data/gym5.js" charset="utf-8"></script>
 <script src="data/pairs/10250800000.js" charset="utf-8"></script>
@@ -696,7 +696,7 @@ function render() {
   const snap = pack();
   if (S.undo && S.undo.after !== snap) S.undo = null;
   const top = h('header', { class: 'top' }, h('h1', null, '傷害計算'),
-    h('div', { class: 'top-a' }, h('a', { class: 'lnk', href: 'index.html', 'data-fk': 'sim' }, '對戰模擬器'),
+    h('div', { class: 'top-a' }, h('a', { class: 'lnk', href: 'simulator.html', 'data-fk': 'sim' }, '對戰模擬器'),
       h('button', { type: 'button', class: 'btn', 'data-fk': 'reset', disabled: snap === freshSnap, onclick: reset }, '全部重設')));
   let R;
   try {
