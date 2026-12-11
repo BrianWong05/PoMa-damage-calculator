@@ -841,7 +841,16 @@ function actionActorStatus(s, idx) {
     grp('異常狀態', ailmentPicker(`${prefix}:ailment`, `${name}・異常狀態`, overrides.ailment ?? 'inherit',
       [['inherit', `沿用（${E.STATUS_ZH[inherited] || '無'}）`], ['', '清除']],
       v => setOverride('ailment', v === 'inherit' ? null : v))),
-    E.INTERFERENCE.map(k => flag(k, E.STATUS_ZH[k], before.status.includes(k)))),
+    grp('妨害狀態', h('div', { class: 'status-options', role: 'group', 'aria-label': `${name}・妨害狀態` },
+      E.INTERFERENCE.map(k => {
+        const fk = `${prefix}:${k}`, label = E.STATUS_ZH[k];
+        const active = overrides[k] ?? before.status.includes(k);
+        return h('div', { class: 'line' },
+          statusButton(fk, label, active, () => setOverride(k, !active), k),
+          overrides[k] != null ? h('button', { type: 'button', class: 'btn',
+            'aria-label': `${name}・沿用${label}`,
+            onclick: () => { setOverride(k, null); focusNext = fk; render(); } }, '沿用') : null);
+      })))),
     beforeBoosts ? actionBoosts(a, beforeBoosts, idx) : null,
   ]);
 }
