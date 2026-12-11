@@ -45,6 +45,9 @@
     return { types, cats };
   }
 
+  // 這一組有沒有「拍組太晶化」的被動（開場還沒太晶化的才需要手動開關）
+  const canTera = u => u.passives.some(p => (p.triggers || []).some(tr => (tr.do || []).some(ef => ef.op === 'tera')));
+
   const set = (v, apply) => { if (v != null && v !== '') apply(v); };
   const AILMENTS = Object.keys(E.STATUS_ZH).filter(k => !E.INTERFERENCE.includes(k));
   function migrateFoeStatus(foe) {
@@ -133,9 +136,9 @@
    *   gym, pairs, team, leader, round, tickets, cheer, ruleSet, config,
    *   rules:  [ 'A', 'N', 'S', … ]（引擎 RULE_ZH 的代碼；沒填就照這一輪的規則）,
    *   foes:   { left|center|right: { present, hpPct, def, spd, rebuff:{屬性:階}, brkPhys, brkSpec, status } },
-   *   allies: [ { atk, spa } ×3 ],
+   *   allies: [ { atk, spa, tera?:true（開場就太晶化，不用等拍組招式） } ×3 ],
    *   field:  { syncBuff, weather, terrain, oppPhysDR, oppSpecDR, zone:'none'|'屬性'|'屬性+ex', circles:[ { region:'伽勒爾', cat:'phys'|'spec'|'def', level:1..3 } ] },
-   *   actions:[ { slot, key, target, ally, crit:'1'|'0', miss?:true, actor?:{atk, def, spa, spd, spe, acc, eva, crit, critNext, ailment, confusion, flinch, trap}, boosts?:{phys, spec, sync, seNext} } ],
+   *   actions:[ { slot, key, target, ally, crit:'1'|'0', miss?:true, actor?:{atk, def, spa, spd, spe, acc, eva, crit, critNext, ailment, confusion, flinch, trap, tera?:true（這一筆之前太晶化）}, boosts?:{phys, spec, sync, seNext} } ],
    *   miss＝這一招沒命中（只對 canMiss 的招式有效）。
    *   boosts 只覆寫這一招適用的出招前狀態，未指定就延用引擎累積的值。
    * }
@@ -161,7 +164,8 @@
     const base = {
       rules: [...st.rules],
       ...readField(st),
-      allies: st.units.map(u => u && { atk: u.stages.atk, spa: u.stages.spa, upPhys: u.upNext.phys, upSpec: u.upNext.spec, upSync: u.upNext.sync, seNext: u.seNext }),
+      allies: st.units.map(u => u && { atk: u.stages.atk, spa: u.stages.spa, upPhys: u.upNext.phys, upSpec: u.upNext.spec, upSync: u.upNext.sync, seNext: u.seNext,
+        tera: !!u.tera, canTera: canTera(u) }),
       foes: Object.fromEntries(POS.map(p => {
         const e = st.enemies[p];
         return [p, { def: e.stages.def || 0, spd: e.stages.spd || 0, rebuff: { ...e.rebuff }, brkPhys: e.brk.phys > 0, brkSpec: e.brk.spec > 0, status: Object.keys(e.status) }];
@@ -177,6 +181,7 @@
       // 舊存檔的起始增強仍然先套用，後續隊友給的階數才能照原本順序累加。
       set(a.upPhys, v => { u.upNext.phys = v; }); set(a.upSpec, v => { u.upNext.spec = v; }); set(a.upSync, v => { u.upNext.sync = v; });
       if (typeof a.seNext === 'boolean') u.seNext = a.seNext;
+      if (a.tera === true) E.terastallize(st, u);
     });
     applyField(st, fieldIn);
     for (const p of POS) {
@@ -190,6 +195,9 @@
     const steps = [];
     for (const a of ctx.actions || []) {
       const u = st.units[a.slot];
+      // 手動太晶化要在列出招式之前：太晶化會換招式的形態，也可能改變場上狀態
+      const teraBefore = !!(u && u.tera);
+      if (u && a.actor?.tera === true) E.terastallize(st, u);
       const opts = u ? actionsOf(u) : [];
       const opt = opts.find(o => o.key === a.key) || opts[0] || null;
       const beforeField = readField(st);
@@ -203,7 +211,7 @@
         if (a.foes?.[p]) applyFoeStatus(e, a.foes[p]);
       }
       const beforeActor = opt ? {
-        stages: { ...u.stages }, critNext: u.critNext,
+        stages: { ...u.stages }, critNext: u.critNext, tera: teraBefore, canTera: canTera(u),
         status: Object.keys(u.status).filter(k => u.status[k].until > st.t && u.status[k].acts > 0),
       } : null;
       if (opt && a.actor) applyActorStatus(st, u, a.actor);

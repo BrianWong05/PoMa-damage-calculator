@@ -376,4 +376,31 @@ t('逐筆我方狀態：覆寫影響傷害、依拍組沿用，也可清除', ()
   assert.strictEqual(burned[3].dmg, normal[3].dmg);
 });
 
+t('開場太晶化：拍組招式後才太晶化的拍組可以手動先太晶化，不用開拍組招式', () => {
+  const JULIANA = '10286400000', KIMONO = '10286800000';
+  const pairs = { [JULIANA]: require(path.join(root, 'data', 'pairs', JULIANA + '.js')), [KIMONO]: require(path.join(root, 'data', 'pairs', KIMONO + '.js')) };
+  const calc = allies => M.run({ gym: G, pairs, leader: 'brock', round: 7, tickets: 3, config: {}, rules: [], allies,
+    team: [{ pairId: JULIANA, level: 200, moveLevel: 5 }, { pairId: KIMONO, level: 200, moveLevel: 5 }, null], actions: [{ slot: 0, key: 'm4051' }] });
+  const plain = calc([]);
+  assert.deepStrictEqual([plain.base.allies[0].canTera, plain.base.allies[0].tera], [true, false]);
+  assert.strictEqual(plain.base.allies[1].tera, true); // 小春（輕便和服）一上場就太晶化，不需要開關
+  assert.strictEqual(plain.steps[0].dmg, 0); // 還沒太晶化，太晶爆發用不了
+  const tera = calc([{ tera: true }]);
+  assert.strictEqual(tera.units[0].tera, true);
+  assert.strictEqual(tera.base.allies[0].tera, false); // 開場值不變，畫面才知道這是手動改的
+  assert.ok(tera.steps[0].dmg > 0);
+});
+
+t('行動中太晶化：某一筆行動前手動太晶化，從那一筆起都是太晶化', () => {
+  const JULIANA = '10286400000';
+  const pairs = { [JULIANA]: require(path.join(root, 'data', 'pairs', JULIANA + '.js')) };
+  const burst = { slot: 0, key: 'm4051' };
+  const steps = M.run({ gym: G, pairs, leader: 'brock', round: 7, tickets: 3, config: {}, rules: [],
+    team: [{ pairId: JULIANA, level: 200, moveLevel: 5 }, null, null],
+    actions: [burst, { slot: 0, key: 'm904', actor: { tera: true } }, burst] }).steps;
+  assert.deepStrictEqual(steps.map(s => [s.beforeActor.canTera, s.beforeActor.tera]), [[true, false], [true, false], [true, true]]);
+  assert.strictEqual(steps[0].dmg, 0);
+  assert.ok(steps[2].dmg > 0);
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);

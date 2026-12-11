@@ -667,6 +667,8 @@
   }
   const STAT_ZH = { atk: '攻擊', def: '防禦', spa: '特攻', spd: '特防', spe: '速度', acc: '命中率', eva: '閃避率', crit: '要害等級' };
   const CAT_ZH = { phys: '物理招式', spec: '特殊招式', sync: '拍組招式' };
+  // 不經過招式直接讓一組拍組太晶化（傷害計算頁的開場設定用）
+  function terastallize(state, unit) { applyEffects(state, unit, [{ op: 'tera' }], {}); }
   function whoZh(who, actor) { return who === 'self' ? actor.name : who === 'allies' ? '我方全體' : who === 'otherAllies' ? '其他隊友' : '隊友'; }
 
   // ───────────────────────── 條件 ─────────────────────────
@@ -1669,6 +1671,6 @@
   return {
     FX_LABEL, FX_KEY, TYPE_KEYS, TYPE_ZH, STAGE_MULT, SPEED_MULT, ROLLS, ROLE, ROLE_ZH, STATUS_ZH, INTERFERENCE, RULE_ZH, CONFIG_META, DEFAULT_CONFIG, LUCKY, EX_ROLE_STATS,
     statAtLevel, stageMult, powerAtLevel, critChance, gaugeRate, foeGaugeRate, foePeek,
-    buildUnit, potentialMax, teamTheme, createBattle, calcDamage, moveInForm, targetsAllByPassive, act, simulate, animFor, availableActions, snapshot, scoreOf, rulesFor, secPerBar, teamSpeed,
+    buildUnit, potentialMax, teamTheme, createBattle, calcDamage, moveInForm, targetsAllByPassive, terastallize, act, simulate, animFor, availableActions, snapshot, scoreOf, rulesFor, secPerBar, teamSpeed,
   };
 });
