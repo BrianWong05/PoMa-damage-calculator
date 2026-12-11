@@ -35,6 +35,7 @@ window.PairPicker = (() => {
   const roleKey = role => role.replace(/^strike[PS]$/, 'strike');
   const tag = (h, folder, file, name) => h('img', { src: `data/${folder}/${file}.png`, alt: name, title: name });
   const roleIcon = (h, role, name) => tag(h, 'roles', roleKey(role), name);
+  const exRoleIcon = (h, role, name) => tag(h, 'ex-roles', roleKey(role), `EX 體系：${name}`);
 
   function pairPicker(h, { fk, position, team, slot, pairs, types, roles, onSelect }) {
     const selected = pairs[team[slot]?.pairId];
@@ -66,7 +67,7 @@ window.PairPicker = (() => {
         const button = h('button', { type: 'button', class: 'pair-option', disabled: used, 'aria-pressed': String(active),
           onclick: () => choose(pair.id) }, pairIcon(h, pair), h('strong', null, trainer), h('small', null, pokemon),
           h('span', { class: 'pair-tags' }, tag(h, 'types', pair.type, type), roleIcon(h, pair.role, role),
-            pair.exRole ? h('span', { class: 'pair-ex' }, 'EX', roleIcon(h, pair.exRole, `EX 體系：${roles[pair.exRole]}`)) : null),
+            pair.exRole ? h('span', { class: 'pair-ex' }, 'EX', exRoleIcon(h, pair.exRole, roles[pair.exRole])) : null),
           state ? h('small', null, state) : null);
         return { button, pair, terms: [trainer, pokemon, type, role].join(' ').normalize('NFKC').toLowerCase() };
       });
@@ -114,5 +115,5 @@ window.PairPicker = (() => {
     }
   }
 
-  return { create: pairPicker, icon: pairIcon, roleIcon };
+  return { create: pairPicker, icon: pairIcon, roleIcon, exRoleIcon };
 })();
