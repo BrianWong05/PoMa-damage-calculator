@@ -32,7 +32,7 @@ function levelPicker(h, id, position, label, labelIcon, levels, selected, image,
           onSelect(level);
           if (hadFocus) document.getElementById(buttonId)?.focus({ preventScroll: true });
         },
-      }, h('img', { src: image(level), alt: String(level), width: 26, height: 26 }));
+      }, h('img', { src: image(level), alt: String(level), width: 32, height: 32 }));
     })));
 }
 
