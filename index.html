@@ -459,12 +459,14 @@ const statControl = (icon, control) => h('div', { class: 'stat-control' }, statu
 function typeLabel(type, suffix = '', rebuff = 0) {
   return h('span', { class: 'type-label' }, typeIcon(type, rebuff), (E.TYPE_ZH[type] || '—') + suffix);
 }
-function statusButton(fk, text, pressed, on, icon, ex = false) {
+function statusButton(fk, text, pressed, on, icon, ex = false, inherit = false) {
   return h('button', {
     type: 'button', class: 'btn status-btn', 'data-fk': fk,
     'aria-pressed': String(pressed), 'aria-label': icon ? text : null,
     title: icon ? text : null, onclick: () => { on(); render(); },
-  }, icon ? statusIcon(icon) : text, ex ? h('span', { class: 'ex-mark', 'aria-hidden': 'true' }, 'EX') : null);
+  }, inherit && icon ? '沿用（' : null, icon ? statusIcon(icon) : text,
+  ex ? h('span', { class: 'ex-mark', 'aria-hidden': 'true' }, 'EX') : null,
+  inherit && icon ? '）' : null);
 }
 function ailmentPicker(fk, label, value, choices, on) {
   return h('div', { class: 'status-options', role: 'group', 'aria-label': label },
@@ -723,10 +725,10 @@ function allyCard(R, i) {
 // ── 場上 ──
 const FIELD_ICON = { fire: 'sunny', water: 'rain' };
 function fieldPicker(fk, label, accessibleLabel, value, choices, on, note) {
-  const buttons = choices.map(([key, text]) => {
-    const base = key.replace('+ex', '');
+  const buttons = choices.map(([key, text, iconKey = key]) => {
+    const base = iconKey.replace('+ex', '');
     const icon = base && base !== 'none' ? 'field-' + (FIELD_ICON[base] || base) : null;
-    return statusButton(`${fk}:${key}`, text, value === key, () => on(key), icon, key.endsWith('+ex'));
+    return statusButton(`${fk}:${key}`, text, value === key, () => on(key), icon, iconKey.endsWith('+ex'), key === '');
   });
   const group = grp(label, h('div', { class: 'status-options', role: 'group', 'aria-label': accessibleLabel }, buttons), note);
   group.classList.add('field-picker');
@@ -959,11 +961,19 @@ function actionField(R, s, idx) {
   }
   function choice(key, label, choices) {
     const inherited = choices.find(([v]) => v === b[key])?.[1] ?? b[key];
-    const options = [['', `沿用（${inherited}）`], ...choices];
+    const inherit = ['', `沿用（${inherited}）`];
+    const options = choices.flatMap(([v, text]) => {
+      if (v !== b[key]) return [[v, text]];
+      const inheritedOption = key === 'syncBuff' ? inherit : [...inherit, v];
+      return v === o[key] ? [inheritedOption, [v, `固定 ${text}`]] : [inheritedOption];
+    });
+    if (!options.some(([v]) => v === '')) options.unshift(inherit);
     const name = `第 ${idx + 1} 筆・${label}`;
-    return key === 'syncBuff'
-      ? statField(label, statusIcon('sync-move'), sel(`${prefix}:${key}`, name, o[key] ?? '', options, v => set(key, v === '' ? null : Number(v))))
-      : fieldPicker(`${prefix}:${key}`, label, name, o[key] ?? '', options, v => set(key, v === '' ? null : v));
+    if (key === 'syncBuff') {
+      return statField(label, statusIcon('sync-move'), sel(`${prefix}:${key}`, name, o[key] ?? '', options,
+        v => set(key, v === '' ? null : Number(v))));
+    }
+    return fieldPicker(`${prefix}:${key}`, label, name, o[key] ?? '', options, v => set(key, v === '' ? null : v));
   }
   function reset(key, label) {
     const same = key === 'circles' ? JSON.stringify(o[key]) === JSON.stringify(b[key]) : o[key] === b[key];
