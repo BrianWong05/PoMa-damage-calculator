@@ -18,7 +18,7 @@ function awakeningLevelPicker(h, id, value, position, onSelect) {
 
 function levelPicker(h, id, position, label, labelIcon, levels, selected, image, levelLabel, onSelect) {
   return h('div', { class: 'level-picker', role: 'group', 'aria-label': `${position}・${label}` },
-    h('span', { class: 'level-picker-label' }, label, h('img', { src: labelIcon, alt: '' })),
+    h('span', { class: 'label-with-icon' }, label, h('img', { src: labelIcon, alt: '' })),
     h('div', { class: 'level-options' }, levels.map(level => {
       const buttonId = `${id}-${level}`;
       return h('button', {

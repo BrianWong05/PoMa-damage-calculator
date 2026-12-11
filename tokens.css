@@ -78,13 +78,13 @@
   font-size: var(--text-xs);
 }
 
-.level-picker-label {
+.label-with-icon {
   display: flex;
   align-items: center;
   gap: var(--space-4xs);
 }
 
-.level-picker-label img {
+.label-with-icon img {
   width: 1rem;
   height: 1rem;
   object-fit: contain;
