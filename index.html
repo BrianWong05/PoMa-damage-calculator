@@ -775,13 +775,15 @@ function actionBoosts(a, before, idx) {
   const label = BOOST_LABEL[kind], fk = `act:${a.id}:seNext`;
   const seNext = a.boosts?.seNext;
   const seActive = seNext ?? before.seNext;
+  const stageOverride = a.boosts?.[kind];
+  const stageChoices = BOOST_STAGES.map(([n, text]) => [n, n === stages ? `固定 ${text}` : text]);
   return h('div', { class: 'act-boosts' },
     stages != null ? h('label', { class: 'fld' }, statusIcon(BOOST_ICONS[kind]),
-      sel(`act:${a.id}:${kind}`, `第 ${idx + 1} 筆・${label}`, a.boosts?.[kind] ?? '',
-      [['', `沿用（${stages} 階）`], ...BOOST_STAGES], v => setBoost(kind, v === '' ? null : Number(v)))) : null,
+      sel(`act:${a.id}:${kind}`, `第 ${idx + 1} 筆・${label}`, stageOverride ?? '',
+      [['', stageOverride == null ? `${stages} 階` : `沿用（${stages} 階）`], ...stageChoices], v => setBoost(kind, v === '' ? null : Number(v)))) : null,
     h('div', { class: 'line' },
       statusButton(fk, '下次效果絕佳威力提升', seActive, () => setBoost('seNext', !seActive), 'seNext'),
-      seNext != null ? h('button', { type: 'button', class: 'btn', 'aria-label': `第 ${idx + 1} 筆・沿用下次效果絕佳威力提升`,
+      seActive !== before.seNext ? h('button', { type: 'button', class: 'btn', 'aria-label': `第 ${idx + 1} 筆・沿用下次效果絕佳威力提升`,
         onclick: () => { setBoost('seNext', null); focusNext = fk; render(); } }, `沿用（${before.seNext ? '有' : '無'}）`) : null));
 }
 
@@ -800,7 +802,7 @@ function actionFoeStatus(R, s, idx, p) {
   const name = `${POS_ZH[p]}・${R.foes[p].mon}`;
   const overrides = a.foes?.[p] || {};
   const changed = Object.keys(overrides).filter(k => k !== 'rebuff').length + Object.keys(overrides.rebuff || {}).length;
-  return more(`act:${a.id}:foes:${p}`, '出招前狀態', changed ? `已改 ${changed} 項` : '沿用', () => {
+  return more(`act:${a.id}:foes:${p}`, '出招前狀態', changed ? `已改 ${changed} 項` : null, () => {
     function setOverride(key, value, group) {
       if (value == null) {
         const target = group ? overrides[group] : overrides;
@@ -825,7 +827,7 @@ function actionFoeStatus(R, s, idx, p) {
       const active = overrides[key] ?? inherited;
       return h('div', { class: 'line' },
         statusButton(fk, label, active, () => setOverride(key, !active), key),
-        overrides[key] != null ? h('button', { type: 'button', class: 'btn',
+        active !== inherited ? h('button', { type: 'button', class: 'btn',
           'aria-label': `第 ${idx + 1} 筆・${name}・沿用${label}`,
           onclick: () => { setOverride(key, null); focusNext = fk; render(); } }, '沿用') : null);
     }
@@ -877,7 +879,8 @@ function actionField(R, s, idx) {
       : fieldPicker(`${prefix}:${key}`, label, name, o[key] ?? '', options, v => set(key, v === '' ? null : v));
   }
   function reset(key, label) {
-    return o[key] != null ? h('button', { type: 'button', class: 'btn', 'aria-label': `沿用${label}`,
+    const same = key === 'circles' ? JSON.stringify(o[key]) === JSON.stringify(b[key]) : o[key] === b[key];
+    return o[key] != null && !same ? h('button', { type: 'button', class: 'btn', 'aria-label': `沿用${label}`,
       onclick: () => { set(key, null); render(); } }, '沿用') : null;
   }
   function flag(key, label) {
@@ -889,7 +892,7 @@ function actionField(R, s, idx) {
     return h('div', { class: 'line' }, control, reset(key, label));
   }
   const count = Object.keys(o).length;
-  return more(prefix, '出招前的場上狀態', count ? `已改 ${count} 項` : '沿用', () => [
+  return more(prefix, '出招前的場上狀態', count ? `已改 ${count} 項` : null, () => [
     h('div', { class: 'foe-fields' },
       choice('weather', '天氣', Object.entries(M.WEATHER)), choice('terrain', '場地', Object.entries(M.TERRAIN)),
       choice('zone', '領域', [['none', '無'], ...Object.entries(E.TYPE_ZH).flatMap(([k, t]) => [[k, t + '領域'], [k + '+ex', 'EX ' + t + '領域']])]),
