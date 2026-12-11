@@ -742,9 +742,13 @@ function fieldStrip(R) {
   if (!zoneOpts.some(x => x[0] === b.zone)) zoneOpts.push([b.zone, `${E.TYPE_ZH[b.zone.replace('+ex', '')] || b.zone}領域`]);
   const zoneZh = v => (zoneOpts.find(x => x[0] === v) || [0, v])[1];
   const zone = fieldPicker('field:zone', '領域', '領域', o.zone ?? b.zone, zoneOpts, v => ovSet(o, 'zone', v, b.zone), note('zone', zoneZh(b.zone)));
-  const environment = (key, label, choices) => fieldPicker(`field:${key}`, label, label, o[key] ?? '',
-    [['', `照開場（${choices[b[key]]}）`], ...Object.entries(choices)],
-    v => { if (v === '') delete o[key]; else o[key] = v; });
+  const environment = (key, label, choices) => {
+    const base = b[key];
+    const options = Object.entries(choices);
+    if (base !== 'none') options.unshift(['', `照開場（${choices[base]}）`]);
+    return fieldPicker(`field:${key}`, label, label, o[key] ?? (base === 'none' ? 'none' : ''), options,
+      v => { if (v === '' || (v === 'none' && base === 'none')) delete o[key]; else o[key] = v; });
+  };
   return h('div', { class: 'strip card' }, h('h3', null, '場上'),
     grp('氣魄', statControl('sync-move',
       stepper('field:syncBuff', '氣魄', o.syncBuff ?? b.syncBuff, 0, 20, v => ovSet(o, 'syncBuff', v, b.syncBuff))), note('syncBuff', b.syncBuff)),
