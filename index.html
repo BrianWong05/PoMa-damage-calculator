@@ -37,7 +37,6 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: var(--text-d
 .sec { margin-top: var(--space-md); }
 .sec-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3xs) var(--space-xs); min-height: var(--ctl-h); margin-bottom: var(--space-2xs); }
 .sec-h h2 { min-width: 0; margin-inline-end: var(--space-2xs); font-family: var(--font-display); font-weight: 400; font-size: var(--text-xl); overflow-wrap: anywhere; }
-.sec-h .side-heading { display: inline-flex; align-items: center; gap: var(--space-3xs); }
 .sec-note { font-size: var(--text-sm); color: var(--color-muted); }
 .rules { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); margin-bottom: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); }
 .rules .btn { gap: var(--space-2xs); padding-inline: var(--space-xs); font-size: var(--text-sm); }
@@ -128,11 +127,13 @@ input.inp::-webkit-outer-spin-button, input.inp::-webkit-inner-spin-button { mar
 .field-picker { grid-column: 1 / -1; }
 .status-btn[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-fill); box-shadow: inset 0 0 0 1px var(--color-accent); }
 .status-icon { flex: none; width: 1.25rem; height: 1.25rem; }
-.stat-field { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3xs); }
+.stat-control { display: grid; }
+.stat-field, .stat-control { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3xs); }
 .stat-field > :first-child { grid-column: 1 / -1; }
-.stat-field > .status-icon { width: 1.5rem; height: 1.5rem; object-fit: contain; }
+.stat-field > .status-icon, .stat-control > .status-icon { width: 1.5rem; height: 1.5rem; object-fit: contain; }
 .type-label { display: inline-flex; align-items: center; gap: var(--space-3xs); vertical-align: middle; }
 .type-label img { flex: none; width: 1rem; height: 1rem; object-fit: contain; }
+.stage-label img { width: 1.5rem; height: 1.5rem; }
 details.more { border-top: 1px solid var(--color-rule); }
 details.more > summary { display: flex; align-items: center; gap: var(--space-2xs); min-height: var(--ctl-h); font-size: var(--text-md); white-space: nowrap; list-style: none; cursor: pointer; }
 details.more > summary::-webkit-details-marker { display: none; }
@@ -453,6 +454,7 @@ const statField = (label, icon, control) => h('label', { class: 'fld stat-field'
 function typeIcon(type, rebuff = 0) {
   const variant = rebuff > 0 ? '-raise' : rebuff < 0 ? '-lower' : '';
   return E.TYPE_ZH[type] ? h('img', { class: 'status-icon', src: `data/types/${type}${variant}.png`, alt: '' }) : null;
+const statControl = (icon, control) => h('div', { class: 'stat-control' }, statusIcon(icon), control);
 }
 function typeLabel(type, suffix = '', rebuff = 0) {
   return h('span', { class: 'type-label' }, typeIcon(type, rebuff), (E.TYPE_ZH[type] || '—') + suffix);
@@ -530,8 +532,12 @@ function foeCard(R, p) {
     const changed = ['def', 'spd', 'brkPhys', 'brkSpec', 'ailment', ...E.INTERFERENCE].filter(k => o[k] != null).length + Object.keys(reb).length;
     body.push(more(`foe:${p}:start`, '開場狀態', changed ? `改了 ${changed} 項` : '照開場', () => {
       const rows = [];
-      const stage = (key, label, min, hint) => rows.push(ovRow(label, o[key] != null, sgn(b[key]),
-        stepper(`foe:${p}:${key}`, `${POS_ZH[p]}・${label}`, o[key] != null ? o[key] : b[key], min, 6, v => ovSet(o, key, v, b[key]), { signed: true }), hint));
+      const stage = (key, label, min, hint) => {
+        const value = o[key] ?? b[key];
+        const title = h('span', { class: 'type-label stage-label' }, statusIcon(`${key}-${value > 0 ? 'raise' : 'lower'}`), label);
+        rows.push(ovRow(title, o[key] != null, sgn(b[key]),
+          stepper(`foe:${p}:${key}`, `${POS_ZH[p]}・${label}`, value, min, 6, v => ovSet(o, key, v, b[key]), { signed: true }), hint));
+      };
       const flag = (key, label) => {
         const active = o[key] ?? b[key];
         return statusButton(`foe:${p}:${key}`, label, active, () => ovSet(o, key, !active, b[key]), key);
@@ -672,8 +678,12 @@ function allyCard(R, i) {
   const keys = [phys && ['atk', '攻擊階段'], spec && ['spa', '特攻階段']].filter(Boolean);
   const changed = keys.filter(([k]) => o[k] != null).length;
   if (keys.length) body.push(more(`ally:${i}:start`, '開場狀態', changed ? `改了 ${changed} 項` : '照開場', () =>
-    keys.map(([k, label]) => ovRow(label, o[k] != null, sgn(b[k]),
-      stepper(`ally:${i}:${k}`, `${SLOT_ZH[i]}・${label}`, o[k] ?? b[k], -6, 6, v => ovSet(o, k, v, b[k]), { signed: true }))), true));
+    keys.map(([k, label]) => {
+      const value = o[k] ?? b[k];
+      const title = h('span', { class: 'type-label stage-label' }, statusIcon(`${k}-${value < 0 ? 'lower' : 'raise'}`), label);
+      return ovRow(title, o[k] != null, sgn(b[k]),
+        stepper(`ally:${i}:${k}`, `${SLOT_ZH[i]}・${label}`, value, -6, 6, v => ovSet(o, k, v, b[k]), { signed: true }));
+    }), true));
   body.push(more(`ally:${i}:build`, '培養', `Lv ${slot.level}・招式 Lv ${slot.moveLevel || 1}${slot.ex6 ? '・6★EX' : ''}${slot.exRole ? '・EX 體系' : ''}`, () => [
     h('div', { class: 'g4' }, n('level', '等級', 1, 200), n('moveLevel', '招式等級', 1, 5), n('sa', '超覺醒', 0, 5),
       fld('潛力', Object.assign(numIn(`ally:${i}:potential`, `${SLOT_ZH[i]}・潛力`, Math.min(slot.potential || 0, potMax), 0, potMax, v => set('potential', v)), { disabled: !potMax }))),
@@ -734,7 +744,8 @@ function fieldStrip(R) {
     [['', `照開場（${choices[b[key]]}）`], ...Object.entries(choices)],
     v => { if (v === '') delete o[key]; else o[key] = v; });
   return h('div', { class: 'strip card' }, h('h3', null, '場上'),
-    grp('氣魄', stepper('field:syncBuff', '氣魄', o.syncBuff != null ? o.syncBuff : b.syncBuff, 0, 20, v => ovSet(o, 'syncBuff', v, b.syncBuff)), note('syncBuff', b.syncBuff)),
+    grp('氣魄', statControl('sync-move',
+      stepper('field:syncBuff', '氣魄', o.syncBuff ?? b.syncBuff, 0, 20, v => ovSet(o, 'syncBuff', v, b.syncBuff))), note('syncBuff', b.syncBuff)),
     environment('weather', '天氣', M.WEATHER), environment('terrain', '場地', M.TERRAIN), zone,
     h('div', { class: 'line field-flags' },
       chk('field:cheer', '有聲援', S.cheer, v => { S.cheer = v; }),
@@ -951,7 +962,7 @@ function actionField(R, s, idx) {
     const options = [['', `沿用（${inherited}）`], ...choices];
     const name = `第 ${idx + 1} 筆・${label}`;
     return key === 'syncBuff'
-      ? fld(label, sel(`${prefix}:${key}`, name, o[key] ?? '', options, v => set(key, v === '' ? null : Number(v))))
+      ? statField(label, statusIcon('sync-move'), sel(`${prefix}:${key}`, name, o[key] ?? '', options, v => set(key, v === '' ? null : Number(v))))
       : fieldPicker(`${prefix}:${key}`, label, name, o[key] ?? '', options, v => set(key, v === '' ? null : v));
   }
   function reset(key, label) {
@@ -1118,14 +1129,14 @@ function render() {
     top, undoNote('top'),
     saveFailed ? h('p', { class: 'notice is-warn', role: 'status' }, '這個瀏覽器不讓這一頁存資料，重新整理後會回到一開始的樣子。') : null,
     h('section', { class: 'sec', 'aria-label': '對手' },
-      h('div', { class: 'sec-h' }, h('h2', { class: 'side-heading' }, statusIcon('atk-lower'), '對手'),
+      h('div', { class: 'sec-h' }, h('h2', null, '對手'),
         sel('battle:leader', '館主', S.leader, G.leaders.map(l => [l.key, l.name]), v => { S.leader = v; S.ruleSet = 0; S.rules = null; S.foes = blankFoes(); }, true),
         sel('battle:round', '輪數', S.round, G.rounds.map(r => [r.n, r.stage]), v => { S.round = Number(v); S.ruleSet = 0; S.rules = null; }, true),
         S.round >= 4 ? sel('battle:tickets', '門票', S.tickets, G.tickets.map(t => [t.n, `${t.n} 張券・氣魄 +${t.buff}`]), v => { S.tickets = Number(v); }, true) : null),
       rulesLine(R),
       h('div', { class: 'trio' }, POS.map(p => foeCard(R, p)))),
     h('section', { class: 'sec', 'aria-label': '我方' },
-      h('div', { class: 'sec-h' }, h('h2', { class: 'side-heading' }, statusIcon('atk-raise'), '我方')),
+      h('div', { class: 'sec-h' }, h('h2', null, '我方')),
       h('div', { class: 'trio' }, [0, 1, 2].map(i => allyCard(R, i))),
       fieldStrip(R)),
     h('section', { class: 'sec', 'aria-label': '行動' },
