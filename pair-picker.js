@@ -78,12 +78,27 @@ window.PairPicker = (() => {
     const selected = pairs[team[slot]?.pairId];
     const titleId = `pair-title-${slot}`;
     const dialog = h('dialog', { class: 'pair-dialog', 'aria-labelledby': titleId });
+    let pressedBackdrop = false;
+    dialog.addEventListener('pointerdown', event => {
+      pressedBackdrop = isBackdrop(event);
+    });
+    dialog.addEventListener('click', event => {
+      if (pressedBackdrop && isBackdrop(event)) dialog.close();
+      pressedBackdrop = false;
+    });
     const trigger = h('button', {
       type: 'button', class: 'inp pair-trigger', 'data-fk': fk, 'aria-haspopup': 'dialog',
       'aria-label': `${position}的拍組：${selected?.name || '空位'}`,
       onclick: open,
     }, pairIcon(h, selected), h('span', null, selected?.name || '選擇拍組'));
     return h('div', { class: 'sel' }, trigger, dialog);
+
+    function isBackdrop(event) {
+      if (event.target !== dialog) return false;
+      const { left, right, top, bottom } = dialog.getBoundingClientRect();
+      const { clientX, clientY } = event;
+      return clientX < left || clientX >= right || clientY < top || clientY >= bottom;
+    }
 
     function open() {
       const taken = new Set(team.flatMap((member, i) => member && i !== slot ? [String(member.pairId)] : []));
