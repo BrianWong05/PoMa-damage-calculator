@@ -470,12 +470,21 @@ function statusButton(fk, text, pressed, on, icon, ex = false, inherit = false) 
 }
 function ailmentPicker(fk, label, value, choices, on) {
   return h('div', { class: 'status-options', role: 'group', 'aria-label': label },
-    [...choices, ...M.AILMENTS.map(k => [k, E.STATUS_ZH[k], k])]
-      .map(([key, text, icon]) => statusButton(`${fk}:${key}`, text, value === key, () => on(key), icon)));
+    [...choices.filter(choice => choice !== inherited), ...ailments]
+      .map(([key, text, icon]) => statusButton(`${fk}:${key}`, text, value === key, () => on(key), icon, false, key === 'inherit')));
+}
+function actionAilmentPicker(fk, label, value, inherited, on) {
+  const choices = inherited
+    ? [['inherit', `沿用（${E.STATUS_ZH[inherited]}）`, inherited], ['', '清除']]
+    : [['inherit', '無']];
+  const selected = value == null || value === (inherited ?? '') ? 'inherit' : value;
+  return ailmentPicker(fk, label, selected, choices, v => on(v === 'inherit' ? null : v));
 }
 const chk = (fk, label, checked, on, off, icon) => h('label', { class: 'chk' },
   h('input', { type: 'checkbox', checked, disabled: off, 'data-fk': fk, onchange: e => { on(e.target.checked); render(); } }),
   icon ? statusIcon(icon) : null, label);
+  const inherited = choices.find(([key, , icon]) => key === 'inherit' && icon);
+  const ailments = M.AILMENTS.map(k => k === inherited?.[2] ? inherited : [k, E.STATUS_ZH[k], k]);
 // 收合區塊：打開才建內容
 function more(key, title, hint, build, defOpen) {
   const open = key in S.det ? S.det[key] : !!defOpen;
@@ -870,9 +879,8 @@ function actionActorStatus(s, idx) {
         choices,
         v => setOverride(key, v === 'inherit' ? null : Number(v))));
     }), flag('critNext', '下次必中要害', before.critNext, 'sure-crit-next'),
-    grp('異常狀態', ailmentPicker(`${prefix}:ailment`, `${name}・異常狀態`, overrides.ailment ?? 'inherit',
-      [['inherit', `沿用（${E.STATUS_ZH[inherited] || '無'}）`], ['', '清除']],
-      v => setOverride('ailment', v === 'inherit' ? null : v))),
+    grp('異常狀態', actionAilmentPicker(`${prefix}:ailment`, `${name}・異常狀態`, overrides.ailment, inherited,
+      v => setOverride('ailment', v))),
     grp('妨害狀態', h('div', { class: 'status-options', role: 'group', 'aria-label': `${name}・妨害狀態` },
       E.INTERFERENCE.map(k => {
         const fk = `${prefix}:${k}`, label = E.STATUS_ZH[k];
@@ -940,9 +948,8 @@ function actionFoeStatus(R, s, idx, p) {
     } else {
       const inherited = before.status.find(k => M.AILMENTS.includes(k));
       fields = [
-        grp('異常狀態', ailmentPicker(`act:${a.id}:${p}:ailment`, `第 ${idx + 1} 筆・${name}・異常狀態`,
-          overrides.ailment ?? 'inherit', [['inherit', `沿用（${E.STATUS_ZH[inherited] || '無'}）`], ['', '清除']],
-          v => setOverride('ailment', v === 'inherit' ? null : v))),
+        grp('異常狀態', actionAilmentPicker(`act:${a.id}:${p}:ailment`, `第 ${idx + 1} 筆・${name}・異常狀態`,
+          overrides.ailment, inherited, v => setOverride('ailment', v))),
         grp('妨害狀態', h('div', { class: 'status-options', role: 'group', 'aria-label': `第 ${idx + 1} 筆・${name}・妨害狀態` },
           E.INTERFERENCE.map(k => flag(k, E.STATUS_ZH[k], before.status.includes(k)))))];
     }
