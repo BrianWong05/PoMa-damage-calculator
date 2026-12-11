@@ -61,15 +61,31 @@
     for (const t of Object.keys(overrides.rebuff || {})) set(overrides.rebuff[t], v => { e.rebuff[t] = v; });
     if (typeof overrides.brkPhys === 'boolean') e.brk.phys = overrides.brkPhys ? Infinity : 0;
     if (typeof overrides.brkSpec === 'boolean') e.brk.spec = overrides.brkSpec ? Infinity : 0;
-    const lasting = () => ({ until: Infinity, acts: Infinity });
+    applyStatus(e, overrides);
+  }
+
+  function applyStatus(unit, overrides, lasting = () => ({ until: Infinity, acts: Infinity })) {
     if (overrides.ailment === '' || AILMENTS.includes(overrides.ailment)) {
-      for (const k of AILMENTS) delete e.status[k];
-      if (overrides.ailment) e.status[overrides.ailment] = lasting();
+      for (const k of AILMENTS) delete unit.status[k];
+      if (overrides.ailment) unit.status[overrides.ailment] = lasting(overrides.ailment);
     }
     for (const k of E.INTERFERENCE) {
-      if (overrides[k] === true) e.status[k] = lasting();
-      if (overrides[k] === false) delete e.status[k];
+      if (overrides[k] === true) unit.status[k] = lasting(k);
+      if (overrides[k] === false) delete unit.status[k];
     }
+  }
+
+  function applyActorStatus(st, u, overrides) {
+    for (const stat of Object.keys(u.stages)) {
+      const value = overrides[stat];
+      const min = stat === 'crit' ? 0 : -6, max = stat === 'crit' ? 3 : 6;
+      if (Number.isInteger(value) && value >= min && value <= max) u.stages[stat] = value;
+    }
+    if (typeof overrides.critNext === 'boolean') u.critNext = overrides.critNext;
+    applyStatus(u, overrides, k => ({
+      until: k === 'flinch' || k === 'freeze' ? st.t + st.cfg.flinchSec : Infinity,
+      acts: k === 'confusion' ? st.cfg.confusionActs : Infinity,
+    }));
   }
 
   // 引擎和拍組資料裡的說明是寫給對戰模擬器的：這一頁不算計量槽，只講計量槽的那幾行不列；「模擬」的說法換掉
@@ -119,7 +135,7 @@
    *   foes:   { left|center|right: { present, hpPct, def, spd, rebuff:{屬性:階}, brkPhys, brkSpec, status } },
    *   allies: [ { atk, spa } ×3 ],
    *   field:  { syncBuff, weather, terrain, oppPhysDR, oppSpecDR, zone:'none'|'屬性'|'屬性+ex', circles:[ { region:'伽勒爾', cat:'phys'|'spec'|'def', level:1..3 } ] },
-   *   actions:[ { slot, key, target, ally, crit:'1'|'0', miss?:true, boosts?:{phys, spec, sync, seNext} } ],
+   *   actions:[ { slot, key, target, ally, crit:'1'|'0', miss?:true, actor?:{atk, def, spa, spd, spe, acc, eva, crit, critNext, ailment, confusion, flinch, trap}, boosts?:{phys, spec, sync, seNext} } ],
    *   miss＝這一招沒命中（只對 canMiss 的招式有效）。
    *   boosts 只覆寫這一招適用的出招前狀態，未指定就延用引擎累積的值。
    * }
@@ -186,6 +202,11 @@
           status: Object.keys(e.status), brkPhys: e.brk.phys > 0, brkSpec: e.brk.spec > 0 };
         if (a.foes?.[p]) applyFoeStatus(e, a.foes[p]);
       }
+      const beforeActor = opt ? {
+        stages: { ...u.stages }, critNext: u.critNext,
+        status: Object.keys(u.status).filter(k => u.status[k].until > st.t && u.status[k].acts > 0),
+      } : null;
+      if (opt && a.actor) applyActorStatus(st, u, a.actor);
       let beforeBoosts = null;
       if (opt && opt.attack) {
         const kind = opt.kind === 'move' ? opt.move.cat : opt.kind;
@@ -203,7 +224,7 @@
         hits[hh.pos] = { avg: hh.d.avg, min: hh.d.min, max: hh.d.max, dealt: hh.d.zero ? 0 : hh.dealt, zero: hh.d.zero || null, pCrit: hh.d.pCrit, lines: hh.d.lines };
         dealt[hh.pos] += hits[hh.pos].dealt;
       }
-      steps.push({ action: a, unit: u, opt, beforeField, beforeFoes, beforeBoosts, hits, dmg: res.dmg, warn: plain(res.warn), events: plain(res.events), after: res.after });
+      steps.push({ action: a, unit: u, opt, beforeField, beforeFoes, beforeActor, beforeBoosts, hits, dmg: res.dmg, warn: plain(res.warn), events: plain(res.events), after: res.after });
     }
     st.cfg.critAssume = critDefault;
 

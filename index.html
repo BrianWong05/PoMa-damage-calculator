@@ -570,7 +570,10 @@ function setPair(i, id) {
   S.team[i] = id ? (S.bench[id] || blankSlot(id)) : null;
   delete S.bench[id];
   S.allies[i] = {};
-  for (const a of S.actions) if (a.slot === i) delete a.boosts;
+  for (const a of S.actions) if (a.slot === i) {
+    delete a.boosts;
+    delete a.actor;
+  }
 }
 
 // Base-rarity portraits from https://pomasters.github.io/SyncPairsTracker/icons/
@@ -807,6 +810,42 @@ function legacyBoostNotice() {
     }) }, '清除舊開場增強'));
 }
 
+function actionActorStatus(s, idx) {
+  const { action: a, beforeActor: before, beforeBoosts } = s;
+  const prefix = `act:${a.id}:actor`, name = `第 ${idx + 1} 筆・${s.unit.name}`;
+  const overrides = a.actor || {};
+  const changed = Object.keys(overrides).length + Object.keys(a.boosts || {}).length;
+  function setOverride(key, value) {
+    if (value != null) (a.actor ||= {})[key] = value;
+    else if (a.actor) {
+      delete a.actor[key];
+      if (!Object.keys(a.actor).length) delete a.actor;
+    }
+  }
+  function flag(key, label, inherited) {
+    return fld(label, sel(`${prefix}:${key}`, `${name}・${label}`,
+      overrides[key] == null ? 'inherit' : String(overrides[key]),
+      [['inherit', `沿用（${inherited ? '有' : '無'}）`], ['true', '有'], ['false', '無']],
+      v => setOverride(key, v === 'inherit' ? null : v === 'true')));
+  }
+  const labels = { atk: '攻擊', spa: '特攻', def: '防禦', spd: '特防', spe: '速度', acc: '命中率', eva: '閃避率', crit: '要害等級' };
+  const inherited = before.status.find(k => M.AILMENTS.includes(k));
+  return more(prefix, '我方出招前狀態', changed ? `已改 ${changed} 項` : null, () => [
+    h('div', { class: 'foe-fields' }, Object.entries(labels).map(([key, label]) => {
+      const min = key === 'crit' ? 0 : -6, max = key === 'crit' ? 3 : 6;
+      const choices = Array.from({ length: max - min + 1 }, (_, i) => [min + i, sgn(min + i)]);
+      return fld(label, sel(`${prefix}:${key}`, `${name}・${label}`, overrides[key] ?? 'inherit',
+        [['inherit', `沿用（${sgn(before.stages[key])}）`], ...choices],
+        v => setOverride(key, v === 'inherit' ? null : Number(v))));
+    }), flag('critNext', '下次必中要害', before.critNext),
+    grp('異常狀態', ailmentPicker(`${prefix}:ailment`, `${name}・異常狀態`, overrides.ailment ?? 'inherit',
+      [['inherit', `沿用（${E.STATUS_ZH[inherited] || '無'}）`], ['', '清除']],
+      v => setOverride('ailment', v === 'inherit' ? null : v))),
+    E.INTERFERENCE.map(k => flag(k, E.STATUS_ZH[k], before.status.includes(k)))),
+    beforeBoosts ? actionBoosts(a, beforeBoosts, idx) : null,
+  ]);
+}
+
 function actionFoeStatus(R, s, idx, p) {
   const a = s.action, before = s.beforeFoes[p];
   if (!before) return null;
@@ -968,7 +1007,7 @@ function actRow(R, s, idx) {
       detail: () => x.attack ? typeLabel(x.move.type || u.pair.type, `・${x.group}`) : x.group };
   });
   const who = actionPicker(`act:${a.id}:slot`, `第 ${idx + 1} 筆・誰行動`, a.slot, allies,
-    v => { a.slot = v; a.key = ''; delete a.boosts; }, '選擇拍組');
+    v => { a.slot = v; a.key = ''; delete a.boosts; delete a.actor; }, '選擇拍組');
   const mv = actionPicker(`act:${a.id}:key`, `第 ${idx + 1} 筆・招式`, o?.key, moves,
     v => { a.key = v; delete a.boosts; }, '選擇招式');
   const tg = o && o.pickFoe ? sel(`act:${a.id}:target`, `第 ${idx + 1} 筆・目標`, a.target || 'center', POS.map(p => [p, `打${POS_ZH[p]}・${R.foes[p].mon}`]), v => { a.target = v; })
@@ -989,7 +1028,7 @@ function actRow(R, s, idx) {
     h('div', { class: 'mv' }, mv),
     tg || flags ? h('div', { class: 'opt' }, tg, flags) : null,
     h('button', { type: 'button', class: 'btn is-icon del', 'aria-label': `刪除第 ${idx + 1} 筆`, 'data-fk': `act:${a.id}:del`, onclick: () => { S.actions.splice(idx, 1); render(); } }, '✕'),
-    h('div', { class: 'damage' }, o ? actionField(R, s, idx) : null, s.beforeBoosts ? actionBoosts(a, s.beforeBoosts, idx) : null,
+    h('div', { class: 'damage' }, o ? actionField(R, s, idx) : null, s.beforeActor ? actionActorStatus(s, idx) : null,
       o ? h('div', { class: 'res' }, POS.map(p => h('div', { class: 'cell' + (s.hits[p] ? '' : ' is-none') }, h('small', null, `${POS_ZH[p]} ${R.foes[p].mon}`),
         s.beforeBoosts ? h('b', null, s.hits[p] ? (s.hits[p].zero ? '0' : fmt(s.hits[p].min)) : '—') : null,
         actionFoeStatus(R, s, idx, p)))) : null),

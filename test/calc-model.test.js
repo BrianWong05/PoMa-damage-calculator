@@ -339,4 +339,19 @@ t('場上狀態從該筆出招前生效，後續能沿用或解除', () => {
   assert.strictEqual(r.steps[4].beforeField.cheer, false);
 });
 
+t('逐筆我方狀態：覆寫影響傷害、依拍組沿用，也可清除', () => {
+  const attack = { slot: 1, key: CROSS };
+  const calc = actor => M.run(ctx({ rules: [], actions: [
+    { ...attack, actor }, { slot: 2, key: 'm6185' }, attack, { ...attack, actor: { ailment: '' } },
+  ] })).steps;
+  const normal = calc({ atk: 6 }), burned = calc({ atk: 6, ailment: 'burn' });
+  assert.ok(burned[0].dmg < normal[0].dmg);
+  assert.ok(!burned[0].beforeActor.status.includes('burn'));
+  assert.ok(!burned[1].beforeActor.status.includes('burn'));
+  assert.strictEqual(burned[2].beforeActor.stages.atk, 6);
+  assert.ok(burned[2].beforeActor.status.includes('burn'));
+  assert.ok(burned[2].dmg < normal[2].dmg);
+  assert.strictEqual(burned[3].dmg, normal[3].dmg);
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);
