@@ -1094,7 +1094,6 @@ function render() {
   if (S.undo && S.undo.after !== snap) S.undo = null;
   const top = h('header', { class: 'top' }, h('h1', null, '傷害計算'),
     h('div', { class: 'top-a' }, h('a', { class: 'lnk', href: 'teams.html', 'data-fk': 'teams' }, '我的隊伍'),
-      h('a', { class: 'lnk', href: 'simulator.html', 'data-fk': 'sim' }, '對戰模擬器'),
       h('button', { type: 'button', class: 'btn', 'data-fk': 'reset', disabled: snap === freshSnap, onclick: reset }, '全部重設')));
   let R;
   try {
