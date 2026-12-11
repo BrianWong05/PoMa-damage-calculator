@@ -1,7 +1,7 @@
 .pair-trigger { display: flex; align-items: center; gap: var(--space-2xs); padding-inline-end: var(--space-lg); color: var(--color-ink); text-align: start; cursor: pointer; }
 .pair-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pair-trigger img { flex: none; width: 2rem; height: 2rem; object-fit: contain; }
-.pair-dialog { width: min(43rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-card); color: var(--color-ink); }
+.pair-dialog { width: min(64rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-card); color: var(--color-ink); }
 .pair-dialog::backdrop { background: oklch(25% 0.035 235 / .55); }
 .pair-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); padding: var(--space-xs) var(--space-sm); background: linear-gradient(110deg, var(--color-accent), var(--color-focus)); color: var(--color-accent-ink); }
 .pair-head h2 { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 400; }
