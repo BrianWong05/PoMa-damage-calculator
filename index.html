@@ -37,6 +37,7 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: var(--text-d
 .sec { margin-top: var(--space-md); }
 .sec-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3xs) var(--space-xs); min-height: var(--ctl-h); margin-bottom: var(--space-2xs); }
 .sec-h h2 { min-width: 0; margin-inline-end: var(--space-2xs); font-family: var(--font-display); font-weight: 400; font-size: var(--text-xl); overflow-wrap: anywhere; }
+.sec-h .side-heading { display: inline-flex; align-items: center; gap: var(--space-3xs); }
 .sec-note { font-size: var(--text-sm); color: var(--color-muted); }
 .rules { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); margin-bottom: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); }
 .rules .btn { gap: var(--space-2xs); padding-inline: var(--space-xs); font-size: var(--text-sm); }
@@ -463,7 +464,9 @@ function ailmentPicker(fk, label, value, choices, on) {
     [...choices, ...M.AILMENTS.map(k => [k, E.STATUS_ZH[k], k])]
       .map(([key, text, icon]) => statusButton(`${fk}:${key}`, text, value === key, () => on(key), icon)));
 }
-const chk = (fk, label, checked, on, off) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked, disabled: off, 'data-fk': fk, onchange: e => { on(e.target.checked); render(); } }), label);
+const chk = (fk, label, checked, on, off, icon) => h('label', { class: 'chk' },
+  h('input', { type: 'checkbox', checked, disabled: off, 'data-fk': fk, onchange: e => { on(e.target.checked); render(); } }),
+  icon ? statusIcon(icon) : null, label);
 // 收合區塊：打開才建內容
 function more(key, title, hint, build, defOpen) {
   const open = key in S.det ? S.det[key] : !!defOpen;
@@ -1024,7 +1027,7 @@ function actRow(R, s, idx) {
   // 要害機率是 0% 或 100% 時勾不勾都一樣，鎖住並顯示實際結果
   const pc = Object.values(s.hits).map(x => x.pCrit);
   const fixed = pc.length > 0 && (pc.every(p => p >= 1) || pc.every(p => p <= 0));
-  const crit = o && o.attack ? chk(`act:${a.id}:crit`, '擊中要害', fixed ? pc[0] >= 1 : a.crit === '1', v => { a.crit = v ? '1' : '0'; }, fixed) : null;
+  const crit = o && o.attack ? chk(`act:${a.id}:crit`, '擊中要害', fixed ? pc[0] >= 1 : a.crit === '1', v => { a.crit = v ? '1' : '0'; }, fixed, 'sure-crit-next') : null;
   // 必中的招式、拍組招式、極巨化招式不會沒命中，不給勾
   const miss = o && o.canMiss ? chk(`act:${a.id}:miss`, '沒命中', a.miss === true, v => { if (v) a.miss = true; else delete a.miss; }) : null;
   const flags = crit || miss ? h('div', { class: 'flags' }, crit, miss) : null;
@@ -1101,14 +1104,14 @@ function render() {
     top, undoNote('top'),
     saveFailed ? h('p', { class: 'notice is-warn', role: 'status' }, '這個瀏覽器不讓這一頁存資料，重新整理後會回到一開始的樣子。') : null,
     h('section', { class: 'sec', 'aria-label': '對手' },
-      h('div', { class: 'sec-h' }, h('h2', null, '對手'),
+      h('div', { class: 'sec-h' }, h('h2', { class: 'side-heading' }, statusIcon('atk-lower'), '對手'),
         sel('battle:leader', '館主', S.leader, G.leaders.map(l => [l.key, l.name]), v => { S.leader = v; S.ruleSet = 0; S.rules = null; S.foes = blankFoes(); }, true),
         sel('battle:round', '輪數', S.round, G.rounds.map(r => [r.n, r.stage]), v => { S.round = Number(v); S.ruleSet = 0; S.rules = null; }, true),
         S.round >= 4 ? sel('battle:tickets', '門票', S.tickets, G.tickets.map(t => [t.n, `${t.n} 張券・氣魄 +${t.buff}`]), v => { S.tickets = Number(v); }, true) : null),
       rulesLine(R),
       h('div', { class: 'trio' }, POS.map(p => foeCard(R, p)))),
     h('section', { class: 'sec', 'aria-label': '我方' },
-      h('div', { class: 'sec-h' }, h('h2', null, '我方')),
+      h('div', { class: 'sec-h' }, h('h2', { class: 'side-heading' }, statusIcon('atk-raise'), '我方')),
       h('div', { class: 'trio' }, [0, 1, 2].map(i => allyCard(R, i))),
       fieldStrip(R)),
     h('section', { class: 'sec', 'aria-label': '行動' },

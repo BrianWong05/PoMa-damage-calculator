@@ -102,6 +102,7 @@ label.f input[type="number"] { width: 82px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .chip { display: inline-block; max-width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 0 9px; font-size: 12px; margin: 1px 3px 1px 0; overflow-wrap: anywhere; }
+.chip > img { width: 1.1em; height: 1.1em; margin-inline-end: .25em; vertical-align: middle; object-fit: contain; }
 .chip.warn { background: var(--warn-bg); border-color: #f0c9a6; color: var(--warn-ink); }
 .chip.ok { background: #e3f3ea; border-color: #b9dfc9; color: var(--good); }
 .chip.gold { background: #fbf3cf; border-color: #ead77e; color: #6b5300; }
@@ -708,7 +709,7 @@ function renderPlay(P) {
       f.zone ? h('span', { class: 'chip' }, `${f.zone.ex ? 'ＥＸ' : ''}${E.TYPE_ZH[f.zone.type]}領域`) : null,
       Object.values(f.circles || {}).map(c => h('span', { class: 'chip' }, `${c.name}（${c.level}）`)),
       f.weather ? h('span', { class: 'chip' }, f.weather.key === 'sunny' ? '晴天' : f.weather.key === 'rain' ? '下雨' : f.weather.key) : null,
-      f.gaugeAccel ? h('span', { class: 'chip' }, '計量槽加速') : null,
+      f.gaugeAccel ? h('span', { class: 'chip' }, h('img', { src: 'data/status/gauge-acceleration.png', alt: '' }), '計量槽加速') : null,
       f.oppPhysDR ? h('span', { class: 'chip' }, '對手減輕物理') : null,
       f.oppSpecDR ? h('span', { class: 'chip' }, '對手減輕特殊') : null));
 
