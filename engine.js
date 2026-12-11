@@ -199,7 +199,8 @@
   function buildUnit(pair, slot, idx) {
     const role = pair.role, exRole = pair.exRole;
     const lvl = slot.level || 200;
-    const saScale = (slot.sa || 0) >= 1 ? 1.1 : 1;
+    const sa = pair.saPassive ? slot.sa || 0 : 0;
+    const saScale = sa >= 1 ? 1.1 : 1;
     const base = {};
     for (const k of ['hp', 'atk', 'def', 'spa', 'spd', 'spe']) base[k] = Math.floor(Math.floor(statAtLevel(pair.stats[k], lvl)) * saScale);
     const flat = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 };
@@ -237,7 +238,7 @@
     if (pair.teraMove) moves.push(pair.teraMove);
     if (pair.followUpMove) moves.push(pair.followUpMove);
     moves = moves.map(m => gridAccuracy[m.id] ? { ...m, acc: Math.min(100, m.acc + gridAccuracy[m.id]) } : m);
-    if ((slot.sa || 0) >= 5 && pair.saPassive) passives.unshift(pair.saPassive);
+    if (sa >= 5) passives.unshift(pair.saPassive);
     passives.push(...gridPassives);
     if (slot.lucky) {
       const L = typeof slot.lucky === 'object' ? slot.lucky : (LUCKY[slot.lucky] || (pair.luckyExclusive || []).find(x => x.key === slot.lucky));
@@ -246,7 +247,7 @@
     return {
       idx, pair, slot, role, exRole, name: pair.short || pair.name,
       base, flat, gridPower, gridLearn,
-      moveLevel: slot.moveLevel || 1, sa: slot.sa || 0, gearPct: slot.gearPct || 0, gearSyncPct: slot.gearSyncPct || 0,
+      moveLevel: slot.moveLevel || 1, sa, gearPct: slot.gearPct || 0, gearSyncPct: slot.gearSyncPct || 0,
       moves, sync: pair.sync, max: pair.max || null, passives,
       stages: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, acc: 0, eva: 0, crit: 0 },
       upNext: { phys: 0, spec: 0, sync: 0 },

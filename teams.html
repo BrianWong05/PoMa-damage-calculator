@@ -353,7 +353,7 @@ function moveLevelSummary(t) {
   const level = t.moveLevel || 1;
   return [
     h('img', { class: 'move-level-badge', src: `data/status/move-level-${level}.png`, alt: `招式等級 ${level}` }),
-    h('img', { class: 'move-level-badge', src: awakeningLevelImage(Number(t.sa)), alt: awakeningLevelLabel(Number(t.sa)) }),
+    PAIRS[t.pairId].saPassive && h('img', { class: 'move-level-badge', src: awakeningLevelImage(Number(t.sa)), alt: awakeningLevelLabel(Number(t.sa)) }),
   ];
 }
 const buildHint = t => [`Lv ${t.level}・`, moveLevelSummary(t), t.ex6 ? '・6★EX' : '', t.exRole ? '・EX 體系' : ''];
@@ -384,7 +384,7 @@ function column(x, i) {
       h('span', { class: power < 0 ? 'is-over' : null, title: `能量上限 ${ENERGY_CAP}，選的格子用了 ${used}` }, '力量 ', h('b', null, power < 0 ? '−' + -power : power))),
     more(`ed:${i}:build`, '培養', buildHint(t), () => [
       moveLevelPicker(h, `ed-move-level-${i}`, t.moveLevel, SLOT_ZH[i], v => { set('moveLevel', v); edit(); }),
-      awakeningLevelPicker(h, `ed-awakening-level-${i}`, t.sa, SLOT_ZH[i], v => { set('sa', v); edit(); }),
+      pair.saPassive && awakeningLevelPicker(h, `ed-awakening-level-${i}`, t.sa, SLOT_ZH[i], v => { set('sa', v); edit(); }),
       h('div', { class: 'g2 build-fields' }, n('level', '等級', 1, 200),
         potentialPicker(h, 'fld', `ed:${i}:potential`, SLOT_ZH[i], t.potential, potMax, v => { set('potential', v); edit(); })),
       h('div', { class: 'line' }, chk(`ed:${i}:ex6`, '6★EX', !!t.ex6, v => set('ex6', v)), pair.exRole ? chk(`ed:${i}:exRole`, 'EX 體系', !!t.exRole, v => set('exRole', v)) : null),
