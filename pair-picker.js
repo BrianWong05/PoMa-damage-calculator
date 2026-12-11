@@ -14,6 +14,11 @@ window.PairPicker = (() => {
     ? h('img', { src: `data/pokemon/${pairIcons[pair.id]}.png`, alt: '' })
     : null;
 
+  // 體系圖示來自 https://pomatools.site/assets/images/icon_role_*.png；物理／特殊攻擊型共用同一個
+  const roleKey = role => role.replace(/^strike[PS]$/, 'strike');
+  const tag = (h, folder, file, name) => h('img', { src: `data/${folder}/${file}.png`, alt: name, title: name });
+  const roleIcon = (h, role, name) => tag(h, 'roles', roleKey(role), name);
+
   function pairPicker(h, { fk, position, team, slot, pairs, types, roles, onSelect }) {
     const selected = pairs[team[slot]?.pairId];
     const titleId = `pair-title-${slot}`;
@@ -38,15 +43,16 @@ window.PairPicker = (() => {
         const active = pair.id === selected?.id;
         const type = types[pair.type];
         const role = roles[pair.role];
-        const info = [type, role, used ? '已在隊伍中' : active ? '已選擇' : null].filter(Boolean).join('・');
+        const state = used ? '已在隊伍中' : active ? '已選擇' : null;
         const button = h('button', { type: 'button', class: 'pair-option', disabled: used, 'aria-pressed': String(active),
-          onclick: () => choose(pair.id) }, pairIcon(h, pair), h('strong', null, trainer), h('small', null, pokemon), h('small', null, info));
+          onclick: () => choose(pair.id) }, pairIcon(h, pair), h('strong', null, trainer), h('small', null, pokemon),
+          h('span', { class: 'pair-tags' }, tag(h, 'types', pair.type, type), roleIcon(h, pair.role, role),
+            pair.exRole ? h('span', { class: 'pair-ex' }, 'EX', roleIcon(h, pair.exRole, `EX 體系：${roles[pair.exRole]}`)) : null),
+          state ? h('small', null, state) : null);
         return { button, pair, terms: [trainer, pokemon, type, role].join(' ').normalize('NFKC').toLowerCase() };
       });
       // 篩選：同一列內多選為「或」，屬性與體系之間為「且」；沒有拍組的選項停用
       // 體系不分物理／特殊：攻擊型（物理）和攻擊型（特殊）合併成「攻擊型」
-      // 體系圖示來自 https://pomatools.site/assets/images/icon_role_*.png
-      const roleKey = role => role.replace(/^strike[PS]$/, 'strike');
       const facet = { type: pair => pair.type, role: pair => roleKey(pair.role) };
       const picked = { type: new Set(), role: new Set() };
       const chips = (label, key, values, text) => h('div', { class: 'pair-filter', role: 'group', 'aria-label': `依${label}篩選` },
@@ -89,5 +95,5 @@ window.PairPicker = (() => {
     }
   }
 
-  return { create: pairPicker, icon: pairIcon };
+  return { create: pairPicker, icon: pairIcon, roleIcon };
 })();
