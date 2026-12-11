@@ -840,10 +840,16 @@ function actionActorStatus(s, idx) {
   return more(prefix, '我方出招前狀態', changed ? `已改 ${changed} 項` : null, () => [
     h('div', { class: 'foe-fields' }, Object.entries(labels).map(([key, label]) => {
       const min = key === 'crit' ? 0 : -6, max = key === 'crit' ? 3 : 6;
-      const choices = Array.from({ length: max - min + 1 }, (_, i) => [min + i, sgn(min + i)]);
-      const stage = overrides[key] ?? before.stages[key];
+      const base = before.stages[key], override = overrides[key];
+      const choices = Array.from({ length: max - min + 1 }, (_, i) => min + i)
+        .flatMap(n => {
+          if (n !== base) return [[n, sgn(n)]];
+          const inherit = ['inherit', `沿用（${sgn(base)}）`];
+          return n === override ? [inherit, [n, `固定 ${sgn(n)}`]] : [inherit];
+        });
+      const stage = override ?? base;
       return statField(label, `${key}-${min < 0 && stage < 0 ? 'lower' : 'raise'}`, sel(`${prefix}:${key}`, `${name}・${label}`, overrides[key] ?? 'inherit',
-        [['inherit', `沿用（${sgn(before.stages[key])}）`], ...choices],
+        choices,
         v => setOverride(key, v === 'inherit' ? null : Number(v))));
     }), flag('critNext', '下次必中要害', before.critNext, 'sure-crit-next'),
     grp('異常狀態', ailmentPicker(`${prefix}:ailment`, `${name}・異常狀態`, overrides.ailment ?? 'inherit',
