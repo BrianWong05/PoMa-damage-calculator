@@ -8,11 +8,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="pair-picker.css">
 <style>
 /* Hallmark · macrostructure: Workbench · 沒有 hero：對手三欄 → 我方三欄 → 行動清單 → 底部每隻對手的累計和血條
  * theme: custom · vibe: "淺藍紙、圓體字、藍綠重點色" · paper: oklch(96% 0.014 215) · accent: oklch(50% 0.11 205)
  * display: Huninn · body: Noto Sans TC · axes: light / rounded-sans / cool
- * genre: playful · nav: 無（單頁工具，標題旁一個回模擬器的連結）· footer: 無（底部是累計列）
+ * genre: playful · nav: 無（單頁工具，標題旁連到我的隊伍和模擬器）· footer: 無（底部是累計列）
  * studied: no · context: user-provided · pre-emit critique: P4 H4 E4 S5 R4 V4
  * contrast: pass (40–41) · tokens: pass (48) · honest: pass (46) · mobile: pass (34, 49, 50–57)
  */
@@ -63,28 +64,6 @@ input.inp::-webkit-outer-spin-button, input.inp::-webkit-inner-spin-button { mar
 .fld { display: grid; gap: var(--space-4xs); min-width: 0; font-size: var(--text-xs); color: var(--color-muted); }
 .fld > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fld > span small { margin-inline-start: var(--space-2xs); color: var(--color-accent); }
-.pair-trigger { display: flex; align-items: center; gap: var(--space-2xs); padding-inline-end: var(--space-lg); color: var(--color-ink); text-align: start; cursor: pointer; }
-.pair-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pair-trigger img { flex: none; width: 2rem; height: 2rem; object-fit: contain; }
-.pair-dialog { width: min(43rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-card); color: var(--color-ink); }
-.pair-dialog::backdrop { background: oklch(25% 0.035 235 / .55); }
-.pair-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); padding: var(--space-xs) var(--space-sm); background: linear-gradient(110deg, var(--color-accent), var(--color-focus)); color: var(--color-accent-ink); }
-.pair-head h2 { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 400; }
-.pair-body { display: grid; gap: var(--space-xs); padding: var(--space-sm); }
-.pair-search { width: 100%; min-height: var(--ctl-h); padding-inline: var(--space-xs); border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper); font-size: var(--text-base); }
-.pair-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--space-2xs); }
-.pair-option { min-width: 0; display: grid; justify-items: center; align-content: start; gap: var(--space-3xs); padding: var(--space-2xs); border: 1px solid var(--color-rule); border-radius: var(--radius-row); background: var(--color-card); cursor: pointer; text-align: center; }
-.pair-option[hidden] { display: none; }
-.pair-option img { width: 100%; height: 6rem; padding: var(--space-3xs); border-radius: var(--radius-row); background: linear-gradient(145deg, var(--color-fill), var(--color-paper)); object-fit: contain; }
-.pair-option strong { font-size: var(--text-md); overflow-wrap: anywhere; }
-.pair-option small { color: var(--color-muted); font-size: var(--text-xs); }
-.pair-option:hover:not(:disabled), .pair-option[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-paper); }
-.pair-option[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--color-accent); }
-.pair-option:disabled { cursor: not-allowed; background: var(--color-paper); color: var(--color-muted); }
-.pair-option:disabled img { opacity: .55; }
-.pair-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-2xs); }
-.pair-foot p { color: var(--color-muted); font-size: var(--text-sm); }
-.pair-foot .btn[aria-pressed="true"] { border-color: var(--color-accent); }
 .g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2xs); }
 .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2xs); }
 .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2xs); }
@@ -313,15 +292,18 @@ button.hex:focus-visible::before { inset: 4px; }
 <body>
 <main id="app"></main>
 
-<!-- 新增拍組時，這裡和 simulator.html 都要加一行 -->
+<!-- 新增拍組時，這裡、teams.html 和 simulator.html 都要加一行 -->
 <script src="engine.js" charset="utf-8"></script>
 <script src="data/gym5.js" charset="utf-8"></script>
 <script src="data/pairs/10250800000.js" charset="utf-8"></script>
 <script src="data/pairs/10012900000.js" charset="utf-8"></script>
 <script src="data/pairs/10242410001.js" charset="utf-8"></script>
 <script src="data/pairs/10290000000.js" charset="utf-8"></script>
+<script src="data/pairs/10243410000.js" charset="utf-8"></script>
+<script src="data/pairs/10346000000.js" charset="utf-8"></script>
 <script src="calc-model.js" charset="utf-8"></script>
 <script src="hex-zoom.js" charset="utf-8"></script>
+<script src="pair-picker.js" charset="utf-8"></script>
 <script>
 'use strict';
 const E = window.GymEngine, G = window.GYM5, PAIRS = window.PAIRS || {}, M = window.CalcModel;
@@ -355,6 +337,11 @@ const arr = v => (Array.isArray(v) ? v : []);
 const blankSlot = id => ({ pairId: id, level: 200, moveLevel: 5, sa: 0, ex6: true, exRole: !!PAIRS[id]?.exRole, potential: 0, lucky: '', gearPct: 0, gearSyncPct: 0, grid: [], extra: {}, moves: [] });
 const blankFoes = () => Object.fromEntries(POS.map(p => [p, { rebuff: {} }]));
 const RULE_ORDER = ['S', 'N', 'P', 'A', 'E', 'B', 'C'];   // 特殊規則在選單裡的順序（引擎 RULE_ZH 的代碼）
+// 「我的隊伍」在 teams.html 管理，另外存，全部重設不會刪掉：[{ id, name, team: [培養|null ×3] }]。這一頁只讀，用來套用
+const TEAMS_KEY = 'gym5-calc-teams-v1';
+const savedTeams = () => arr(readJSON(TEAMS_KEY)).filter(x => x && typeof x.id === 'string' && typeof x.name === 'string' && Array.isArray(x.team));
+// 套用時補齊欄位、用複本，不和存起來的那一份共用
+const copySlot = t => (t && PAIRS[t.pairId] ? JSON.parse(JSON.stringify({ ...blankSlot(t.pairId), ...t, grid: arr(t.grid), extra: obj(t.extra) })) : null);
 
 // 把讀進來的資料補成這一頁要的形狀：不認得的館主換成第一位，不認得的拍組當空位，舊存檔缺的欄位補上
 function shape(d) {
@@ -405,7 +392,7 @@ let savedSnap = null, saveFailed = false, focusNext = null;
   if (!S.team[1]) S.open.ally = S.team.findIndex(Boolean);
 }
 
-// 一次清掉很多東西的動作（全部重設、清空行動）可以復原，直到下一次改動為止
+// 一次清掉很多東西的動作（全部重設、清空行動、套用隊伍）可以復原，直到下一次改動為止
 function undoable(where, text, change) {
   const before = pack();
   change();
@@ -417,7 +404,7 @@ function undo() {
   const u = S.undo;
   S.undo = null;
   adopt(shape(JSON.parse(u.before)));
-  focusNext = u.where === 'top' ? 'reset' : 'acts:clear';
+  focusNext = u.where === 'top' ? 'reset' : u.where === 'team' ? 'teams' : u.where === 'pick' ? 'team:pick' : 'acts:clear';
   render();
 }
 const undoNote = where => (S.undo && S.undo.where === where ? h('p', { class: 'notice', role: 'status' }, h('span', null, S.undo.text),
@@ -449,12 +436,12 @@ function seg(fk, label, cur, options, on) {
 }
 // Status icons from https://pomatools.site/assets/images/filter/
 const statusIcon = key => h('img', { class: 'status-icon', src: `data/status/${key}.png`, alt: '' });
+const statControl = (icon, control) => h('div', { class: 'stat-control' }, statusIcon(icon), control);
 const statField = (label, icon, control) => h('label', { class: 'fld stat-field' }, h('span', null, label), icon, control);
 // Type icons from https://pomatools.site/assets/images/
 function typeIcon(type, rebuff = 0) {
   const variant = rebuff > 0 ? '-raise' : rebuff < 0 ? '-lower' : '';
   return E.TYPE_ZH[type] ? h('img', { class: 'status-icon', src: `data/types/${type}${variant}.png`, alt: '' }) : null;
-const statControl = (icon, control) => h('div', { class: 'stat-control' }, statusIcon(icon), control);
 }
 function typeLabel(type, suffix = '', rebuff = 0) {
   return h('span', { class: 'type-label' }, typeIcon(type, rebuff), (E.TYPE_ZH[type] || '—') + suffix);
@@ -469,6 +456,8 @@ function statusButton(fk, text, pressed, on, icon, ex = false, inherit = false) 
   inherit && icon ? '）' : null);
 }
 function ailmentPicker(fk, label, value, choices, on) {
+  const inherited = choices.find(([key, , icon]) => key === 'inherit' && icon);
+  const ailments = M.AILMENTS.map(k => k === inherited?.[2] ? inherited : [k, E.STATUS_ZH[k], k]);
   return h('div', { class: 'status-options', role: 'group', 'aria-label': label },
     [...choices.filter(choice => choice !== inherited), ...ailments]
       .map(([key, text, icon]) => statusButton(`${fk}:${key}`, text, value === key, () => on(key), icon, false, key === 'inherit')));
@@ -483,8 +472,6 @@ function actionAilmentPicker(fk, label, value, inherited, on) {
 const chk = (fk, label, checked, on, off, icon) => h('label', { class: 'chk' },
   h('input', { type: 'checkbox', checked, disabled: off, 'data-fk': fk, onchange: e => { on(e.target.checked); render(); } }),
   icon ? statusIcon(icon) : null, label);
-  const inherited = choices.find(([key, , icon]) => key === 'inherit' && icon);
-  const ailments = M.AILMENTS.map(k => k === inherited?.[2] ? inherited : [k, E.STATUS_ZH[k], k]);
 // 收合區塊：打開才建內容
 function more(key, title, hint, build, defOpen) {
   const open = key in S.det ? S.det[key] : !!defOpen;
@@ -588,11 +575,11 @@ const hexZoomCtl = key => h('div', { class: 'hexzoom', role: 'group', 'aria-labe
   h('output', null),
   h('button', { type: 'button', 'aria-label': '放大', 'data-dir': '1', 'data-fk': `zoom:${key}:+`, onclick: () => HexZoom.step(key, 1) }, '+'));
 const hexSeen = {}, hexScroll = {};   // 每一欄最後點的格子、盤面捲到哪裡（重畫之後要放回去；不存檔）
-// 換拍組時，原本那一組的培養設定先留著，換回來還在
-function setPair(i, id) {
+// 換拍組時，原本那一組的培養設定先留著，換回來還在；build＝指定要用的培養（套用隊伍時）
+function setPair(i, id, build) {
   const old = S.team[i];
   if (old) S.bench[old.pairId] = old;
-  S.team[i] = id ? (S.bench[id] || blankSlot(id)) : null;
+  S.team[i] = id ? (build || S.bench[id] || blankSlot(id)) : null;
   delete S.bench[id];
   S.allies[i] = {};
   for (const a of S.actions) if (a.slot === i) {
@@ -600,78 +587,36 @@ function setPair(i, id) {
     delete a.actor;
   }
 }
-
-// Base-rarity portraits from https://pomasters.github.io/SyncPairsTracker/icons/
-const pairIcons = {
-  10250800000: 'Bea_0068_5',
-  10012900000: 'Korrina_0448_2_5',
-  10242410001: 'Victor_0892_2_5',
-  10290000000: 'Rei_0724_5',
-};
-const pairIcon = pair => pairIcons[pair?.id]
-  ? h('img', { src: `data/pokemon/${pairIcons[pair.id]}.png`, alt: '' })
-  : null;
-
-function pairPicker(i, selected) {
-  const fk = `ally:${i}:pair`;
-  const titleId = `pair-title-${i}`;
-  const dialog = h('dialog', { class: 'pair-dialog', 'aria-labelledby': titleId });
-  const trigger = h('button', {
-    type: 'button', class: 'inp pair-trigger', 'data-fk': fk, 'aria-haspopup': 'dialog',
-    'aria-label': `${SLOT_ZH[i]}的拍組：${selected?.name || '空位'}`,
-    onclick: open,
-  }, pairIcon(selected), h('span', null, selected?.name || '選擇拍組'));
-  return grp('拍組', h('div', { class: 'sel' }, trigger, dialog));
-
-  function open() {
-    const taken = new Set(S.team.flatMap((slot, j) => slot && j !== i ? [String(slot.pairId)] : []));
-    const choose = id => {
-      dialog.close();
-      if (String(selected?.id ?? '') === String(id)) return;
-      setPair(i, id);
-      focusNext = fk;
-      render();
-    };
-    const cards = Object.values(PAIRS).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant')).map(pair => {
-      const [trainer, pokemon = pair.mon] = pair.name.split('＆');
-      const used = taken.has(String(pair.id));
-      const active = pair.id === selected?.id;
-      const type = E.TYPE_ZH[pair.type];
-      const role = E.ROLE_ZH[pair.role];
-      const info = [type, role, used ? '已在隊伍中' : active ? '已選擇' : null].filter(Boolean).join('・');
-      const button = h('button', { type: 'button', class: 'pair-option', disabled: used, 'aria-pressed': String(active),
-        onclick: () => choose(pair.id) }, pairIcon(pair), h('strong', null, trainer), h('small', null, pokemon), h('small', null, info));
-      return { button, terms: [trainer, pokemon, type, role].join(' ').normalize('NFKC').toLowerCase() };
+// 套用一整隊：只換三格的拍組和培養。哪一格的拍組沒換，那一格的開場狀態和行動的增強設定照留
+function useTeam(team, text, where = 'team') {
+  undoable(where, text, () => {
+    team.forEach((t, i) => {
+      if (t && S.team[i] && S.team[i].pairId === t.pairId) S.team[i] = t;
+      else setPair(i, t ? t.pairId : '', t);
     });
-    const status = h('p', { role: 'status' });
-    const search = h('input', { type: 'search', class: 'pair-search', autofocus: true,
-      placeholder: '搜尋訓練家、寶可夢、屬性或體系', 'aria-label': '搜尋拍組', oninput: filter });
-    dialog.replaceChildren(
-      h('header', { class: 'pair-head' }, h('h2', { id: titleId }, `選擇拍組（${SLOT_ZH[i]}）`),
-        h('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, '關閉')),
-      h('div', { class: 'pair-body' }, search,
-        h('div', { class: 'pair-grid' }, cards.map(card => card.button)),
-        h('div', { class: 'pair-foot' }, status, h('button', { type: 'button', class: 'btn',
-          'aria-pressed': String(!selected), onclick: () => choose('') }, '設為空位'))));
-    filter();
-    dialog.showModal();
-
-    function filter() {
-      const query = search.value.trim().normalize('NFKC').toLowerCase();
-      let matches = 0;
-      for (const { button, terms } of cards) {
-        button.hidden = !terms.includes(query);
-        if (!button.hidden) matches++;
-      }
-      status.textContent = matches ? `${matches} 個拍組` : '找不到符合的拍組';
-    }
-  }
+    for (const t of S.team) if (t) delete S.bench[t.pairId];
+  });
+}
+// 套用存起來的一隊（我方的選單，或從隊伍頁按「套用到計算器」過來）；找不到就回傳 false
+function useSaved(id, where) {
+  const x = savedTeams().find(t => t.id === id);
+  if (x) useTeam([0, 1, 2].map(i => copySlot(x.team[i])), `已套用「${x.name}」：只換了三格的拍組和培養，對手、場上、行動清單沒動。`, where);
+  return !!x;
+}
+function teamPicker() {
+  const list = savedTeams();
+  return [list.length ? sel('team:pick', '套用我的隊伍', '', [['', '套用我的隊伍'], ...list.map(x => [x.id, x.name])], id => { if (id) useSaved(id, 'pick'); }, true) : null,
+    h('a', { class: 'lnk', href: 'teams.html', 'data-fk': 'teams:edit' }, list.length ? '編輯隊伍' : '新增我的隊伍')];
 }
 
 function allyCard(R, i) {
   const slot = S.team[i], pair = slot && PAIRS[slot.pairId], u = R.units[i], o = S.allies[i], b = R.base.allies[i];
   const open = WIDE.matches || S.open.ally === i;
-  const pairSel = open ? pairPicker(i, pair) : null;
+  const fk = `ally:${i}:pair`;
+  const pairSel = open ? grp('拍組', PairPicker.create(h, {
+    fk, position: SLOT_ZH[i], team: S.team, slot: i, pairs: PAIRS, types: E.TYPE_ZH, roles: E.ROLE_ZH,
+    onSelect: id => { setPair(i, id); focusNext = fk; render(); },
+  })) : null;
   if (!u) return h('article', { class: 'unit card is-out', 'aria-label': `我方${SLOT_ZH[i]}` }, unitHead('ally', i, SLOT_ZH[i], '空位', '', open), open ? h('div', { class: 'unit-b' }, pairSel) : null);
   const stat = k => u.base[k] + u.flat[k];
   const mine = M.actionsOf(u).filter(x => x.attack);
@@ -1056,7 +1001,7 @@ function actRow(R, s, idx) {
   const allies = R.units.map((unit, i) => {
     const pair = S.team[i] && PAIRS[S.team[i].pairId];
     return { value: i, name: unit?.name || `${SLOT_ZH[i]}（空位）`, disabled: !unit && i !== a.slot,
-      icon: () => pairIcon(pair), detail: () => [SLOT_ZH[i], pair?.mon].filter(Boolean).join('・') };
+      icon: () => PairPicker.icon(h, pair), detail: () => [SLOT_ZH[i], pair?.mon].filter(Boolean).join('・') };
   });
   const moves = opts.map(x => {
     const icon = { sync: 'sync-move', max: 'dynamax' }[x.kind] || (x.move.group === 'buddy' ? 'bmove' : null);
@@ -1126,12 +1071,14 @@ function addAction(R) {
 
 function render() {
   const fk = focusNext || (document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.fk : null);
-  focusNext = null;
+  const missing = teamMissing;
+  focusNext = null; teamMissing = false;
   for (const w of app.querySelectorAll('.hexwrap')) hexScroll[w.dataset.hex] = [w.scrollLeft, w.scrollTop];
   const snap = pack();
   if (S.undo && S.undo.after !== snap) S.undo = null;
   const top = h('header', { class: 'top' }, h('h1', null, '傷害計算'),
-    h('div', { class: 'top-a' }, h('a', { class: 'lnk', href: 'simulator.html', 'data-fk': 'sim' }, '對戰模擬器'),
+    h('div', { class: 'top-a' }, h('a', { class: 'lnk', href: 'teams.html', 'data-fk': 'teams' }, '我的隊伍'),
+      h('a', { class: 'lnk', href: 'simulator.html', 'data-fk': 'sim' }, '對戰模擬器'),
       h('button', { type: 'button', class: 'btn', 'data-fk': 'reset', disabled: snap === freshSnap, onclick: reset }, '全部重設')));
   let R;
   try {
@@ -1139,7 +1086,7 @@ function render() {
       foes: S.foes, allies: S.allies, field: S.field, actions: S.actions });
   } catch (err) {
     // 算不出來的狀態不存檔：重新整理會回到上一次算得出來的樣子，也可以按全部重設
-    app.replaceChildren(h('div', { class: 'page' }, top, undoNote('top'), h('p', { class: 'err', role: 'alert' }, '算不出來：' + (err && err.message ? err.message : err))));
+    app.replaceChildren(h('div', { class: 'page' }, top, undoNote('top'), undoNote('team'), h('p', { class: 'err', role: 'alert' }, '算不出來：' + (err && err.message ? err.message : err))));
     return;
   }
   if (snap !== savedSnap) {
@@ -1147,7 +1094,8 @@ function render() {
     try { if (snap === freshSnap) localStorage.removeItem(KEY); else localStorage.setItem(KEY, snap); saveFailed = false; } catch (e) { saveFailed = true; }
   }
   app.replaceChildren(h('div', { class: 'page' },
-    top, undoNote('top'),
+    top, undoNote('top'), undoNote('team'),
+    missing ? h('p', { class: 'notice is-warn', role: 'status' }, '找不到要套用的隊伍，可能已經在「我的隊伍」刪掉了。') : null,
     saveFailed ? h('p', { class: 'notice is-warn', role: 'status' }, '這個瀏覽器不讓這一頁存資料，重新整理後會回到一開始的樣子。') : null,
     h('section', { class: 'sec', 'aria-label': '對手' },
       h('div', { class: 'sec-h' }, h('h2', null, '對手'),
@@ -1157,7 +1105,8 @@ function render() {
       rulesLine(R),
       h('div', { class: 'trio' }, POS.map(p => foeCard(R, p)))),
     h('section', { class: 'sec', 'aria-label': '我方' },
-      h('div', { class: 'sec-h' }, h('h2', null, '我方')),
+      h('div', { class: 'sec-h' }, h('h2', null, '我方'), teamPicker()),
+      undoNote('pick'),
       h('div', { class: 'trio' }, [0, 1, 2].map(i => allyCard(R, i))),
       fieldStrip(R)),
     h('section', { class: 'sec', 'aria-label': '行動' },
@@ -1177,7 +1126,19 @@ function render() {
   }
   if (fk) { const el = app.querySelector(`[data-fk="${CSS.escape(fk)}"]`); if (el) el.focus({ preventScroll: true }); }
 }
+// 從「我的隊伍」按「套用到計算器」過來：index.html?team=<id>。套用完把網址改回來，重新整理不會再套一次
+let teamMissing = false;
+{
+  const id = new URLSearchParams(location.search).get('team');
+  if (id != null) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    if (!useSaved(id, 'team')) teamMissing = true;
+  }
+}
 WIDE.addEventListener('change', render);
+// 從隊伍頁按上一頁回來、另一個分頁改了隊伍：重畫，我方的選單才是最新的
+window.addEventListener('pageshow', e => { if (e.persisted) render(); });
+window.addEventListener('storage', e => { if (e.key === TEAMS_KEY) render(); });
 render();
 </script>
 </body>

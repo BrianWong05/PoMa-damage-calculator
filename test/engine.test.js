@@ -465,4 +465,75 @@ t('防禦鬥陣：物理、特殊招式和拍組招式都變強（1 對 ×1.1、
   assert.ok(Math.abs(dmg(sp) / base[1] - 1.1) < 0.002);
 });
 
+t('週年小優：太晶招式、同步招式開放、首次岩石領域與拍組招式效果', () => {
+  const pair = require('../data/pairs/10243410000');
+  const st = battle(pair, {
+    team: [{ pairId: pair.id, level: 200, moveLevel: 5, ex6: true, exRole: true, grid: [1024341006, 1024341007, 1024341041] }],
+    pairs: { [pair.id]: pair },
+    config: { foeActs: false },
+  });
+  const actions = () => E.availableActions(st, 0);
+  const buddy = () => actions().find(a => a.move.id === 6144);
+  const act = moveId => E.act(st, { slot: 0, kind: 'move', moveId, target: 'center' });
+
+  assert.strictEqual(st.field.circles.galar_def.level, 1);
+  assert.strictEqual(actions().find(a => a.move.id === 780).move.acc, 100);
+  assert.strictEqual(actions().find(a => a.move.id === 4044).ok, true);
+  assert.strictEqual(buddy().ok, false);
+  act(4044);
+  assert.strictEqual(st.field.zone.type, 'rock');
+  assert.strictEqual(buddy().ok, true);
+  const firstZoneEnd = st.field.zone.until;
+  const buddyResult = act(6144);
+  assert.strictEqual(buddyResult.after.enemies.center.brk.phys, true);
+  assert.strictEqual(buddyResult.after.enemies.center.brk.spec, true);
+  assert.strictEqual(st.units[0].upNext.phys, 2);
+  assert.strictEqual(st.field.zone.until, firstZoneEnd);
+  assert.strictEqual(buddy().usesLeft, 0);
+  st.syncCd = 0;
+  const beforeBuff = st.syncBuff;
+  E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  assert.strictEqual(st.syncBuff, beforeBuff + 3);
+  assert.strictEqual(st.syncCd, st.cfg.syncCdStart - 3);
+  assert.strictEqual(buddy().usesLeft, 1);
+});
+
+t('凰檗：拳頭領域觸發減拍與回復、太晶全體降特防、超覺醒首次減拍', () => {
+  const pair = require('../data/pairs/10346000000');
+  const ally = testPair({ id: 2, name: '拳頭祈願', group: 'move', cat: 'status', target: 'allyField', onUse: [{ op: 'zone', type: 'fighting' }] });
+  const st = battle(pair, {
+    leader: 'brock', round: 4,
+    team: [{ pairId: pair.id, moveLevel: 5, sa: 5, ex6: true, exRole: true, grid: [1034600008, 1034600011] }, { pairId: ally.id }, null],
+    pairs: { [pair.id]: pair, [ally.id]: ally },
+    config: { foeActs: false },
+  });
+  const buddy = () => E.availableActions(st, 0).find(a => a.move.id === 6245);
+  const act = (moveId, slot = 0) => E.act(st, { slot, kind: 'move', moveId, target: 'center' });
+  assert.strictEqual(st.syncCd, st.cfg.syncCdStart - 1);
+  assert.strictEqual(buddy().ok, false);
+  act(13460);
+  assert.strictEqual(buddy().ok, true);
+  const cdBeforeWish = st.syncCd;
+  act(19570);
+  assert.strictEqual(st.syncCd, cdBeforeWish - 2);
+  assert.strictEqual(st.field.zone.type, 'fighting');
+  assert.strictEqual(st.units[0].upNext.spec, 3);
+  act(6245);
+  assert.strictEqual(buddy().usesLeft, 0);
+  act(2, 1);
+  assert.strictEqual(st.units[0].upNext.spec, 3);
+  assert.strictEqual(buddy().usesLeft, 1);
+  act(19570);
+  assert.strictEqual(E.availableActions(st, 0).find(a => a.move.id === 19570).usesLeft, 1);
+  act(19570);
+  assert.strictEqual(E.availableActions(st, 0).find(a => a.move.id === 19570).usesLeft, 0);
+  const tera = act(4062);
+  assert.strictEqual(tera.hits.length, 3);
+  for (const pos of ['left', 'center', 'right']) assert.ok(st.enemies[pos].stages.spd <= -2);
+  st.syncCd = 0;
+  E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  assert.strictEqual(st.syncCd, st.cfg.syncCdStart - 2);
+  assert.strictEqual(st.units[0].upNext.spec, 5);
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);

@@ -1,0 +1,144 @@
+// node test/team-io.test.js — 隊伍代碼和 PoMaTools 分享連結的匯入匯出（team-io.js）
+const assert = require('assert');
+const path = require('path');
+const root = path.join(__dirname, '..');
+const E = require(path.join(root, 'engine.js'));
+const T = require(path.join(root, 'team-io.js'))(E);
+
+const BEA = '10250800000', KORRINA = '10012900000', HOP = '10242410001';
+const PAIRS = Object.fromEntries([BEA, KORRINA, HOP].map(id => [id, require(path.join(root, 'data', 'pairs', id + '.js'))]));
+
+// 使用者筆記裡的真實連結（gym-5/fighting/小剛_參考軸_凰檗彩豆可爾妮.md）
+const LINK = {
+  dendra: 'https://pomatools.site/?p=dendra#/sync?data=_QEBAAJoq26AjAUAoADGnVPMzMzGAAAAZAAAAABkACgAKAAoACgAKBAAAQIDBAUMLg0xEAgzERQW',
+  bea: 'https://pomatools.site/?p=bea#/sync?data=_QEBAAJi_suAjAUAoADGnVPMzMzGAAAAZAAAAABkACgAKAAoACgAKA0AAQIDBAUXGRwdCwon',
+  korrina70: 'https://pomatools.site/?p=korrina70#/sync?data=_QEBAAJU0LqgjAUAoADlCTXMzMzGAAAAZAAAAABkACgAKAAoACgAKBMAAQIDBAUUBhYHGhIIMBwTMQkv',
+};
+
+// 照 PoMaTools 的格式自己組一段 data，用來測連結裡沒出現過的值（6★EX、超覺醒、空位、屬性抵抗…）
+function pack(entries, magic = 253, rebuffs = 0) {
+  const b = [magic, entries.length];
+  for (const s of entries) {
+    if (!s) { b.push(0); continue; }
+    b.push(1);
+    let id = BigInt(s.id);
+    const idBytes = [];
+    for (let j = 0; j < 6; j++) { idBytes.unshift(Number(id & 255n)); id >>= 8n; }
+    b.push(...idBytes, s.level, s.bonus, s.potential, (s.rarity << 5) | (s.exRole ? 16 : 0));
+    b.push(s.cookie >>> 24 & 255, s.cookie >>> 16 & 255, s.cookie >>> 8 & 255, s.cookie & 255);
+    b.push(0xcc, 0xcc, 0xcc, 0xc6, 0, 0, 0, 100, 0, 0, rebuffs);
+    for (let j = 0; j < rebuffs; j++) b.push(j, 7);
+    if (magic === 253) b.push(0, 100, 0, 40, 0, 40, 0, 40, 0, 40, 0, 40);
+    b.push(s.grid.length, ...s.grid);
+  }
+  return Buffer.from(b).toString('base64url');
+}
+const snap = over => ({ id: BEA, level: 200, bonus: 5, potential: 0, rarity: 5, exRole: false, cookie: 0, grid: [], ...over });
+
+let pass = 0;
+function t(name, fn) {
+  try { fn(); pass++; console.log('ok  ', name); }
+  catch (e) { console.log('FAIL', name, '\n     ', e.message); process.exitCode = 1; }
+}
+
+t('PoMaTools 拍組連結：彩豆的等級、招式等級、星級、幸運技能、石盤都讀得出來', () => {
+  const r = T.parseImport(LINK.bea, PAIRS);
+  assert.strictEqual(r.from, 'pomatools');
+  assert.deepStrictEqual(r.team[0], {
+    pairId: BEA, level: 140, moveLevel: 5, sa: 0, ex6: false, exRole: false, potential: 0, lucky: 'superPowered3',
+    grid: [0, 1, 2, 3, 4, 5, 23, 25, 28, 29, 11, 10, 39].map(i => PAIRS[BEA].grid[i].cell),
+  });
+  assert.deepStrictEqual(r.team.slice(1), [null, null]);
+  assert.deepStrictEqual(r.notes, []);
+});
+
+t('PoMaTools：一次貼好幾條連結，照順序放左、中央、右；這一頁沒有的拍組空著並說明', () => {
+  const text = `- 凰檗（寶5，52 能量）：${LINK.dendra}\n- 彩豆（寶5，55 能量）：${LINK.bea}\n- 可爾妮：${LINK.korrina70}`;
+  const r = T.parseImport(text, PAIRS);
+  assert.strictEqual(r.team[0], null);
+  assert.strictEqual(r.team[1].pairId, BEA);
+  assert.strictEqual(r.team[2].pairId, KORRINA);
+  assert.strictEqual(r.team[2].lucky, 'headStart1');   // 15010101 首次上場時計數加速１
+  assert.strictEqual(r.team[2].grid.length, 19);
+  assert.ok(r.notes.some(n => n.startsWith('左') && n.includes('還沒有資料')), r.notes.join('／'));
+});
+
+t('PoMaTools：6★EX、EX 體系、超覺醒、專屬幸運技能', () => {
+  const data = pack([snap({ bonus: 7, rarity: 6, exRole: true, potential: 3, cookie: 13010603, grid: [0, 1] })]);
+  const s = T.parseImport('https://pomatools.site/#/sync?data=' + data, PAIRS).team[0];
+  assert.strictEqual(s.ex6, true);
+  assert.strictEqual(s.potential, 0);         // 6★EX 之後沒有潛力
+  assert.strictEqual(s.exRole, true);
+  assert.strictEqual(s.moveLevel, 5);
+  assert.strictEqual(s.sa, 2);
+  assert.strictEqual(s.lucky, 'ex13010603');  // 彩豆自己的幸運技能清單裡有就用那一個
+});
+
+t('PoMaTools：★5 的潛力照填；沒收錄的幸運技能當作沒有；對不上的格子略過', () => {
+  const r = T.parseImport(pack([snap({ potential: 12, cookie: 16011004, grid: [0, 53, 54, 200] })]), PAIRS);
+  const s = r.team[0];
+  assert.strictEqual(s.potential, 12);
+  assert.strictEqual(s.lucky, '');
+  assert.deepStrictEqual(s.grid, [PAIRS[BEA].grid[0].cell, PAIRS[BEA].grid[53].cell]);
+  assert.ok(r.notes.some(n => n.includes('16011004')));
+  assert.ok(r.notes.some(n => n.includes('2 格石盤對不上')));
+});
+
+t('PoMaTools 隊伍連結：空位留在原本的位置；沒有能力值那一段（254）和有屬性抵抗也讀得對', () => {
+  const data = pack([snap({ id: KORRINA, grid: [0] }), null, snap({ id: HOP, grid: [100, 125] })], 254, 2);
+  const r = T.parseImport('https://pomatools.site/#/team?data=' + data, PAIRS);
+  assert.strictEqual(r.team[0].pairId, KORRINA);
+  assert.strictEqual(r.team[1], null);
+  assert.deepStrictEqual(r.team[2].grid, [PAIRS[HOP].grid[100].cell, PAIRS[HOP].grid[125].cell]);
+});
+
+t('PoMaTools：同一組拍組貼兩次只放第一次；超過三組的略過', () => {
+  const one = pack([snap()]);
+  const r = T.parseImport(['?data=' + one, '?data=' + one, '?data=' + pack([snap({ id: KORRINA })]), '?data=' + pack([snap({ id: HOP })])].join('\n'), PAIRS);
+  assert.deepStrictEqual(r.team.map(s => s && s.pairId), [BEA, null, KORRINA]);
+  assert.ok(r.notes.some(n => n.includes('重複')));
+  assert.ok(r.notes.some(n => n.includes('後面 1 組略過')));
+});
+
+t('隊伍代碼：匯出再匯入，培養和名稱都一樣', () => {
+  const team = [
+    { pairId: HOP, level: 180, moveLevel: 1, sa: 0, ex6: true, exRole: true, potential: 0, lucky: 'adrenaline1', gearPct: 0, gearSyncPct: 0, grid: [PAIRS[HOP].grid[3].cell, PAIRS[HOP].grid[120].cell], extra: {}, moves: [] },
+    { pairId: BEA, level: 200, moveLevel: 5, sa: 1, ex6: true, exRole: true, potential: 0, lucky: 'superPowered3', gearPct: 29, gearSyncPct: 5, grid: PAIRS[BEA].grid.slice(0, 20).map(c => c.cell), extra: { atk: 85 }, moves: [] },
+    null,
+  ];
+  const code = T.encodeTeam('格鬥隊', team, PAIRS);
+  assert.ok(code.startsWith('PoMaCalc1:'));
+  const r = T.parseImport(`看這隊：\n${code.slice(0, 40)}\n${code.slice(40)}`, PAIRS);   // 聊天軟體斷行也要讀得到
+  assert.strictEqual(r.from, 'code');
+  assert.strictEqual(r.name, '格鬥隊');
+  assert.deepStrictEqual(r.team, team);
+  assert.deepStrictEqual(T.parseImport(`${code} 這隊打小剛\nok`, PAIRS).team, team);   // 代碼後面還有別的字
+});
+
+t('隊伍代碼：這一頁沒有的拍組空著並說明', () => {
+  const code = T.encodeTeam('x', [{ pairId: '99999999999', level: 1, grid: [] }, null, null], PAIRS);
+  const r = T.parseImport(code, PAIRS);
+  assert.deepStrictEqual(r.team, [null, null, null]);
+  assert.ok(r.notes[0].includes('99999999999'));
+});
+
+t('看不懂的輸入：給看得懂的錯誤', () => {
+  const err = (text, re) => assert.throws(() => T.parseImport(text, PAIRS), e => re.test(e.message), text);
+  err('', /先貼上/);
+  err('隨便打的字', /沒有找到/);
+  err(LINK.bea.slice(0, -30), /看不懂這個 PoMaTools 連結/);
+  err('https://pomatools.site/#/sync?data=N4IgdghgtgpiBcIDKAXAlgO', /看不懂這個 PoMaTools 連結/);   // 舊版（lz-string）
+  err(T.encodeTeam('x', [null, null, null], PAIRS).slice(0, 20), /隊伍代碼不完整/);
+});
+
+t('幸運技能編號對照的 key 都在引擎裡', () => {
+  for (const [id, key] of Object.entries(T.LUCKY_ID)) assert.ok(E.LUCKY[key], `${id} → ${key}`);
+});
+
+t('匯入的培養可以直接交給引擎', () => {
+  const s = T.parseImport(LINK.bea, PAIRS).team[0];
+  const u = E.buildUnit(PAIRS[BEA], { gearPct: 0, gearSyncPct: 0, extra: {}, moves: [], ...s }, 1);
+  assert.ok(u.flat.atk > 0, '石盤的攻擊格有算進去');
+});
+
+console.log(`\n${pass} passed`);
