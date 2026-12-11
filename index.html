@@ -716,7 +716,7 @@ function allyCard(R, i) {
     moveLevelPicker(h, `ally-move-level-${i}`, slot.moveLevel, SLOT_ZH[i], v => { set('moveLevel', v); render(); }),
     awakeningLevelPicker(h, `ally-awakening-level-${i}`, slot.sa, SLOT_ZH[i], v => { set('sa', v); render(); }),
     h('div', { class: 'g2' }, n('level', '等級', 1, 200),
-      fld(h('span', { class: 'label-with-icon' }, '潛力', h('img', { class: 'potential-icon', src: 'data/status/potential.png', alt: '' })), Object.assign(numIn(`ally:${i}:potential`, `${SLOT_ZH[i]}・潛力`, Math.min(slot.potential || 0, potMax), 0, potMax, v => set('potential', v)), { disabled: !potMax }))),
+      potentialPicker(h, 'fld', `ally:${i}:potential`, SLOT_ZH[i], slot.potential, potMax, v => { set('potential', v); render(); })),
     h('div', { class: 'line' }, chk(`ally:${i}:ex6`, '6★EX', !!slot.ex6, v => set('ex6', v)), pair.exRole ? chk(`ally:${i}:exRole`, 'EX 體系', !!slot.exRole, v => set('exRole', v)) : null),
     fld('幸運技能', sel(`ally:${i}:lucky`, `${SLOT_ZH[i]}・幸運技能`, typeof slot.lucky === 'string' ? slot.lucky : '', lucky, v => set('lucky', v))),
     h('div', { class: 'g2' }, n('gearPct', '招式裝備加成 %', 0, 60), n('gearSyncPct', '拍組招式裝備加成 %', 0, 60)),

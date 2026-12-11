@@ -35,3 +35,17 @@ function levelPicker(h, id, position, label, labelIcon, levels, selected, image,
       }, h('img', { src: image(level), alt: String(level), width: 26, height: 26 }));
     })));
 }
+
+function potentialPicker(h, fieldClass, key, position, value, max, onSelect) {
+  const selected = Math.max(0, Math.min(Number(value) || 0, max));
+  const options = Array.from({ length: max + 1 }, (_, amount) => amount);
+  if (!Number.isInteger(selected)) options.splice(Math.ceil(selected), 0, selected);
+
+  return h('label', { class: fieldClass },
+    h('span', { class: 'label-with-icon' }, '潛力',
+      h('img', { class: 'potential-icon', src: 'data/status/potential.png', alt: '' })),
+    h('span', { class: 'sel' },
+      h('select', { class: 'inp', 'aria-label': `${position}・潛力`, 'data-fk': key, disabled: max === 0,
+        onchange: event => onSelect(Number(event.target.value)),
+      }, options.map(amount => h('option', { value: amount, selected: amount === selected }, amount)))));
+}

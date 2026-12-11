@@ -523,7 +523,7 @@ function slotCard(slot, i) {
   card.append(h('div', { class: 'row' },
     h('span', { class: 'chip' }, E.TYPE_ZH[pair.type] || '—'), h('span', { class: 'chip' }, E.ROLE_ZH[pair.role] || ''), pair.exRole ? h('span', { class: 'chip' }, 'EX：' + E.ROLE_ZH[pair.exRole]) : null));
   card.append(moveLevelPicker(h, `sim-move-level-${i}`, slot.moveLevel, SLOT_ZH[i], v => set('moveLevel', v)), awakeningLevelPicker(h, `sim-awakening-level-${i}`, slot.sa, SLOT_ZH[i], v => set('sa', v)), h('div', { class: 'row' },
-    num('level', '等級', 1, 200), num('potential', h('span', { class: 'label-with-icon' }, '潛力', h('img', { class: 'potential-icon', src: 'data/status/potential.png', alt: '' })), 0, 20), num('gearPct', '招式裝備加成 %', 0, 60), num('gearSyncPct', '拍組招式裝備加成 %', 0, 60)));
+    num('level', '等級', 1, 200), potentialPicker(h, 'f', `sim:${i}:potential`, SLOT_ZH[i], slot.potential, 20, v => set('potential', v)), num('gearPct', '招式裝備加成 %', 0, 60), num('gearSyncPct', '拍組招式裝備加成 %', 0, 60)));
   card.append(h('div', { class: 'row' },
     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: slot.ex6, onchange: e => set('ex6', e.target.checked) }), '6★EX'),
     pair.exRole ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: slot.exRole, onchange: e => set('exRole', e.target.checked) }), 'EX體系已解放') : null));
