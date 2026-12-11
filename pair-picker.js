@@ -88,6 +88,7 @@ window.PairPicker = (() => {
           return chip;
         }));
       const status = h('p', { role: 'status' });
+      const grid = h('div', { class: 'pair-grid' }, cards.map(card => card.button));
       const search = h('input', { type: 'search', class: 'pair-search', autofocus: true,
         placeholder: '搜尋訓練家、寶可夢、屬性或體系', 'aria-label': '搜尋拍組', oninput: filter });
       dialog.replaceChildren(
@@ -95,7 +96,7 @@ window.PairPicker = (() => {
           h('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, '關閉')),
         h('div', { class: 'pair-body' }, search, chips('屬性', 'type', Object.keys(types), type => types[type]),
           chips('體系', 'role', [...new Set(Object.keys(roles).map(roleKey))], role => role === 'strike' ? '攻擊型' : roles[role]),
-          h('div', { class: 'pair-grid' }, cards.map(card => card.button)),
+          grid,
           h('div', { class: 'pair-foot' }, status, h('button', { type: 'button', class: 'btn',
             'aria-pressed': String(!selected), onclick: () => choose('') }, '設為空位'))));
       filter();
@@ -111,6 +112,7 @@ window.PairPicker = (() => {
           if (!button.hidden) matches++;
         }
         status.textContent = matches ? `${matches} 個拍組` : '找不到符合的拍組';
+        grid.scrollTop = 0;
       }
     }
   }

@@ -3,7 +3,8 @@
 .pair-trigger img { flex: none; width: 2rem; height: 2rem; object-fit: contain; }
 .pair-dialog { width: min(64rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-card); color: var(--color-ink); }
 .pair-dialog::backdrop { background: oklch(25% 0.035 235 / .55); }
-.pair-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); padding: var(--space-xs) var(--space-sm); background: linear-gradient(110deg, var(--color-accent), var(--color-focus)); color: var(--color-accent-ink); }
+/* 窄或矮的視窗會整個捲動，標題列（含「關閉」）要留在頂端 */
+.pair-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); padding: var(--space-xs) var(--space-sm); background: linear-gradient(110deg, var(--color-accent), var(--color-focus)); color: var(--color-accent-ink); }
 .pair-head h2 { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 400; }
 .pair-body { display: grid; gap: var(--space-xs); padding: var(--space-sm); }
 .pair-search { width: 100%; min-height: var(--ctl-h); padding-inline: var(--space-xs); border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper); font-size: var(--text-base); }
@@ -32,4 +33,10 @@
 .pair-foot p { color: var(--color-muted); font-size: var(--text-sm); }
 .pair-foot .btn[aria-pressed="true"] { border-color: var(--color-accent); }
 .pair-dialog button, .pair-dialog input { font-family: inherit; }
+/* 視窗夠寬又夠高時（手機卡片區太窄，維持整個視窗捲動），標題、搜尋、篩選和底部固定，只有卡片格捲動；高度固定，篩選時視窗不會跳動 */
+@media (min-width: 48rem) and (min-height: 42rem) {
+  .pair-dialog[open] { display: flex; flex-direction: column; height: calc(100dvh - 2rem); overflow: hidden; }
+  .pair-body { flex: 1; min-height: 0; grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+  .pair-grid { align-content: start; overflow-y: auto; overscroll-behavior: contain; margin: -3px; padding: 3px; }
+}
 .pair-head h2 { margin: 0; }
