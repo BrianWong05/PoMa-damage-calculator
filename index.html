@@ -63,6 +63,28 @@ input.inp::-webkit-outer-spin-button, input.inp::-webkit-inner-spin-button { mar
 .fld { display: grid; gap: var(--space-4xs); min-width: 0; font-size: var(--text-xs); color: var(--color-muted); }
 .fld > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fld > span small { margin-inline-start: var(--space-2xs); color: var(--color-accent); }
+.pair-trigger { display: flex; align-items: center; gap: var(--space-2xs); padding-inline-end: var(--space-lg); color: var(--color-ink); text-align: start; cursor: pointer; }
+.pair-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pair-trigger img { flex: none; width: 2rem; height: 2rem; object-fit: contain; }
+.pair-dialog { width: min(43rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-card); color: var(--color-ink); }
+.pair-dialog::backdrop { background: oklch(25% 0.035 235 / .55); }
+.pair-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); padding: var(--space-xs) var(--space-sm); background: linear-gradient(110deg, var(--color-accent), var(--color-focus)); color: var(--color-accent-ink); }
+.pair-head h2 { font-family: var(--font-display); font-size: var(--text-xl); font-weight: 400; }
+.pair-body { display: grid; gap: var(--space-xs); padding: var(--space-sm); }
+.pair-search { width: 100%; min-height: var(--ctl-h); padding-inline: var(--space-xs); border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper); font-size: var(--text-base); }
+.pair-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--space-2xs); }
+.pair-option { min-width: 0; display: grid; justify-items: center; align-content: start; gap: var(--space-3xs); padding: var(--space-2xs); border: 1px solid var(--color-rule); border-radius: var(--radius-row); background: var(--color-card); cursor: pointer; text-align: center; }
+.pair-option[hidden] { display: none; }
+.pair-option img { width: 100%; height: 6rem; padding: var(--space-3xs); border-radius: var(--radius-row); background: linear-gradient(145deg, var(--color-fill), var(--color-paper)); object-fit: contain; }
+.pair-option strong { font-size: var(--text-md); overflow-wrap: anywhere; }
+.pair-option small { color: var(--color-muted); font-size: var(--text-xs); }
+.pair-option:hover:not(:disabled), .pair-option[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-paper); }
+.pair-option[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--color-accent); }
+.pair-option:disabled { cursor: not-allowed; background: var(--color-paper); color: var(--color-muted); }
+.pair-option:disabled img { opacity: .55; }
+.pair-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-2xs); }
+.pair-foot p { color: var(--color-muted); font-size: var(--text-sm); }
+.pair-foot .btn[aria-pressed="true"] { border-color: var(--color-accent); }
 .g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2xs); }
 .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2xs); }
 .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2xs); }
@@ -97,6 +119,15 @@ input.inp::-webkit-outer-spin-button, input.inp::-webkit-inner-spin-button { mar
 @media (max-width: 22.49rem) { .rowc { grid-template-columns: minmax(0, 1fr) 8.75rem; } .rowc .lab { font-size: var(--text-sm); } }
 .rowc .lab small { display: block; font-size: var(--text-xs); color: var(--color-accent); }
 .rowc .lab small.is-hint { color: var(--color-muted); }
+.foe-fields > .fld:has(> .status-options) { grid-column: 1 / -1; }
+.status-options { display: flex; flex-wrap: wrap; gap: var(--space-3xs); }
+.btn.status-btn { gap: var(--space-3xs); padding-inline: var(--space-2xs); border-radius: var(--radius-row); font-size: var(--text-sm); white-space: normal; }
+.status-btn .ex-mark { color: var(--color-accent); font-size: var(--text-2xs); font-weight: 700; }
+.field-picker { grid-column: 1 / -1; }
+.status-btn[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-fill); box-shadow: inset 0 0 0 1px var(--color-accent); }
+.status-icon { flex: none; width: 1.25rem; height: 1.25rem; }
+.type-label { display: inline-flex; align-items: center; gap: var(--space-3xs); vertical-align: middle; }
+.type-label img { flex: none; width: 1rem; height: 1rem; object-fit: contain; }
 details.more { border-top: 1px solid var(--color-rule); }
 details.more > summary { display: flex; align-items: center; gap: var(--space-2xs); min-height: var(--ctl-h); font-size: var(--text-md); white-space: nowrap; list-style: none; cursor: pointer; }
 details.more > summary::-webkit-details-marker { display: none; }
@@ -193,7 +224,7 @@ button.hex:focus-visible::before { inset: 4px; }
   .strip { display: flex; flex-wrap: wrap; align-items: end; column-gap: var(--space-xs); margin-top: var(--space-sm); }
   .strip h3 { align-self: center; margin-inline-end: var(--space-2xs); }
   .strip > .fld { flex: 0 0 8.5rem; }
-  .strip > .fld.is-wide { flex-basis: 11rem; }
+  .strip > .field-picker { flex: 1 1 15rem; }
 }
 
 /* ── 行動清單 ── */
@@ -202,6 +233,7 @@ button.hex:focus-visible::before { inset: 4px; }
 .act > .n { grid-area: n; font-family: var(--font-display); font-size: var(--text-lg); color: var(--color-muted); text-align: center; }
 .act > .who { grid-area: who; }
 .act > .mv { grid-area: mv; }
+.act > .mv.has-sync-icon { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2xs); }
 .act > .opt { grid-area: opt; display: grid; grid-template-columns: minmax(0, 1fr) 11rem; gap: var(--space-2xs); }
 @media (max-width: 27.49rem) { .act > .opt { grid-template-columns: minmax(0, 1fr); } }
 .flags { display: flex; flex-wrap: wrap; gap: 0 var(--space-xs); }
@@ -209,7 +241,7 @@ button.hex:focus-visible::before { inset: 4px; }
 .act > .del { grid-area: del; }
 .act > .damage { grid-area: res; display: grid; gap: var(--space-2xs); }
 .act-boosts { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-sm); }
-.act-boosts .fld { flex: 0 1 10rem; }
+.act-boosts .fld { flex: 0 1 10rem; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2xs); }
 @media (max-width: 39.99rem) { .act-boosts .fld { flex: 1 1 8rem; } }
 .act > .notes { grid-area: notes; }
 .act > .foot { grid-area: foot; }
@@ -399,6 +431,27 @@ function seg(fk, label, cur, options, on) {
   return h('div', { class: 'seg', role: 'group', 'aria-label': label }, options.map(([v, t, off]) =>
     h('button', { type: 'button', 'aria-pressed': String(String(cur) === String(v)), disabled: off, 'data-fk': `${fk}:${v}`, onclick: () => { on(v); render(); } }, t)));
 }
+// Status icons from https://pomatools.site/assets/images/filter/
+const statusIcon = key => h('img', { class: 'status-icon', src: `data/status/${key}.png`, alt: '' });
+// Type icons from https://pomatools.site/assets/images/
+function typeLabel(type, suffix = '', rebuff = 0) {
+  const name = E.TYPE_ZH[type];
+  const variant = rebuff > 0 ? '-raise' : rebuff < 0 ? '-lower' : '';
+  return h('span', { class: 'type-label' },
+    name ? h('img', { src: `data/types/${type}${variant}.png`, alt: '' }) : null, (name || '—') + suffix);
+}
+function statusButton(fk, text, pressed, on, icon, ex = false) {
+  return h('button', {
+    type: 'button', class: 'btn status-btn', 'data-fk': fk,
+    'aria-pressed': String(pressed), 'aria-label': icon ? text : null,
+    title: icon ? text : null, onclick: () => { on(); render(); },
+  }, icon ? statusIcon(icon) : text, ex ? h('span', { class: 'ex-mark', 'aria-hidden': 'true' }, 'EX') : null);
+}
+function ailmentPicker(fk, label, value, choices, on) {
+  return h('div', { class: 'status-options', role: 'group', 'aria-label': label },
+    [...choices, ...M.AILMENTS.map(k => [k, E.STATUS_ZH[k], k])]
+      .map(([key, text, icon]) => statusButton(`${fk}:${key}`, text, value === key, () => on(key), icon)));
+}
 const chk = (fk, label, checked, on, off) => h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked, disabled: off, 'data-fk': fk, onchange: e => { on(e.target.checked); render(); } }), label);
 // 收合區塊：打開才建內容
 function more(key, title, hint, build, defOpen) {
@@ -409,8 +462,9 @@ function more(key, title, hint, build, defOpen) {
 // 開場狀態的欄位：沒改過就照開場（含首次上場時的被動），改過的在名稱下面寫原本的值
 const ovSet = (o, key, v, base) => { if (String(v) === String(base)) delete o[key]; else o[key] = v; };
 function openingFlag(fk, label, overrides, key, base) {
+  const active = overrides[key] ?? base;
   return h('div', { class: 'line' },
-    chk(fk, label, overrides[key] ?? base, v => ovSet(overrides, key, v, base)),
+    statusButton(fk, label, active, () => ovSet(overrides, key, !active, base), key),
     overrides[key] != null ? h('button', { type: 'button', class: 'btn', 'aria-label': `${label}回到開場設定`,
       onclick: () => { delete overrides[key]; focusNext = fk; render(); } }, `照開場（${base ? '開' : '關'}）`) : null);
 }
@@ -450,7 +504,7 @@ function foeCard(R, p) {
   const f = R.foes[p], o = S.foes[p], b = R.base.foes[p], cats = R.profile.cats;
   const open = WIDE.matches || S.open.foe === p;
   const body = [h('div', { class: 'line' }, chk(`foe:${p}:present`, '在場', f.present, v => { o.present = v; }),
-    h('span', { class: 'facts' }, 'HP ', h('b', null, fmt(f.maxHp)), '　弱點 ', h('b', null, E.TYPE_ZH[f.weak] || '—')))];
+    h('span', { class: 'facts' }, 'HP ', h('b', null, fmt(f.maxHp)), '　弱點 ', h('b', null, typeLabel(f.weak))))];
   if (f.present) {
     body.push(h('div', { class: 'rowc' }, h('span', { class: 'lab' }, '開場時的 HP %'), numIn(`foe:${p}:hp`, `${POS_ZH[p]}開場時的 HP %`, o.hpPct == null ? 100 : o.hpPct, 1, 100, v => { o.hpPct = v; }, 0.1)));
     const reb = o.rebuff;
@@ -459,20 +513,28 @@ function foeCard(R, p) {
       const rows = [];
       const stage = (key, label, min, hint) => rows.push(ovRow(label, o[key] != null, sgn(b[key]),
         stepper(`foe:${p}:${key}`, `${POS_ZH[p]}・${label}`, o[key] != null ? o[key] : b[key], min, 6, v => ovSet(o, key, v, b[key]), { signed: true }), hint));
-      const flag = (key, label) => chk(`foe:${p}:${key}`, label, o[key] != null ? o[key] : b[key], v => ovSet(o, key, v, b[key]));
+      const flag = (key, label) => {
+        const active = o[key] ?? b[key];
+        return statusButton(`foe:${p}:${key}`, label, active, () => ovSet(o, key, !active, b[key]), key);
+      };
       if (cats.includes('phys')) stage('def', '防禦階段', f.defDropImmune ? 0 : -6, f.defDropImmune ? '不會下降' : null);
       if (cats.includes('spec')) stage('spd', '特防階段', -6);
       for (const t of R.profile.types) {
         const bv = b.rebuff[t] || 0;
-        rows.push(ovRow(`${E.TYPE_ZH[t]}抵抗`, reb[t] != null, sgn(bv),
-          stepper(`foe:${p}:reb:${t}`, `${POS_ZH[p]}・${E.TYPE_ZH[t]}抵抗`, reb[t] != null ? reb[t] : bv, -3, 3, v => ovSet(reb, t, v, bv), { signed: true })));
+        const current = reb[t] ?? bv;
+        rows.push(ovRow(typeLabel(t, '抵抗', current), reb[t] != null, sgn(bv),
+          stepper(`foe:${p}:reb:${t}`, `${POS_ZH[p]}・${E.TYPE_ZH[t]}抵抗`, current, -3, 3, v => ovSet(reb, t, v, bv), { signed: true })));
       }
       rows.push(h('div', { class: 'line' }, cats.includes('phys') ? flag('brkPhys', '物理爆擊狀態') : null, cats.includes('spec') ? flag('brkSpec', '特殊爆擊狀態') : null));
       const ailment = b.status.find(k => M.AILMENTS.includes(k)) || '';
-      rows.push(ovRow('異常狀態', o.ailment != null, E.STATUS_ZH[ailment] || '無',
-        sel(`foe:${p}:ailment`, `${POS_ZH[p]}・異常狀態`, o.ailment ?? ailment, [['', '無'], ...M.AILMENTS.map(k => [k, E.STATUS_ZH[k]])], v => ovSet(o, 'ailment', v, ailment))));
-      rows.push(h('div', { class: 'rowc' }, h('span', { class: 'lab' }, '妨害狀態'),
-        h('div', { class: 'line' }, E.INTERFERENCE.map(k => chk(`foe:${p}:${k}`, E.STATUS_ZH[k], o[k] ?? b.status.includes(k), v => ovSet(o, k, v, b.status.includes(k)))))));
+      rows.push(grp('異常狀態',
+        ailmentPicker(`foe:${p}:ailment`, `${POS_ZH[p]}・異常狀態`, o.ailment ?? ailment, [['', '無']], v => ovSet(o, 'ailment', v, ailment)),
+        o.ailment != null ? h('small', null, `開場是 ${E.STATUS_ZH[ailment] || '無'}`) : null));
+      rows.push(grp('妨害狀態', h('div', { class: 'status-options', role: 'group', 'aria-label': `${POS_ZH[p]}・妨害狀態` }, E.INTERFERENCE.map(k => {
+          const base = b.status.includes(k);
+          const active = o[k] ?? base;
+          return statusButton(`foe:${p}:${k}`, E.STATUS_ZH[k], active, () => ovSet(o, k, !active, base), k);
+        }))));
       return rows;
     }, true));
   }
@@ -499,12 +561,78 @@ function setPair(i, id) {
   S.allies[i] = {};
   for (const a of S.actions) if (a.slot === i) delete a.boosts;
 }
+
+// Base-rarity portraits from https://pomasters.github.io/SyncPairsTracker/icons/
+const pairIcons = {
+  10250800000: 'Bea_0068_5',
+  10012900000: 'Korrina_0448_2_5',
+  10242410001: 'Victor_0892_2_5',
+  10290000000: 'Rei_0724_5',
+};
+const pairIcon = pair => pairIcons[pair?.id]
+  ? h('img', { src: `data/pokemon/${pairIcons[pair.id]}.png`, alt: '' })
+  : null;
+
+function pairPicker(i, selected) {
+  const fk = `ally:${i}:pair`;
+  const titleId = `pair-title-${i}`;
+  const dialog = h('dialog', { class: 'pair-dialog', 'aria-labelledby': titleId });
+  const trigger = h('button', {
+    type: 'button', class: 'inp pair-trigger', 'data-fk': fk, 'aria-haspopup': 'dialog',
+    'aria-label': `${SLOT_ZH[i]}的拍組：${selected?.name || '空位'}`,
+    onclick: open,
+  }, pairIcon(selected), h('span', null, selected?.name || '選擇拍組'));
+  return grp('拍組', h('div', { class: 'sel' }, trigger, dialog));
+
+  function open() {
+    const taken = new Set(S.team.flatMap((slot, j) => slot && j !== i ? [String(slot.pairId)] : []));
+    const choose = id => {
+      dialog.close();
+      if (String(selected?.id ?? '') === String(id)) return;
+      setPair(i, id);
+      focusNext = fk;
+      render();
+    };
+    const cards = Object.values(PAIRS).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant')).map(pair => {
+      const [trainer, pokemon = pair.mon] = pair.name.split('＆');
+      const used = taken.has(String(pair.id));
+      const active = pair.id === selected?.id;
+      const type = E.TYPE_ZH[pair.type];
+      const role = E.ROLE_ZH[pair.role];
+      const info = [type, role, used ? '已在隊伍中' : active ? '已選擇' : null].filter(Boolean).join('・');
+      const button = h('button', { type: 'button', class: 'pair-option', disabled: used, 'aria-pressed': String(active),
+        onclick: () => choose(pair.id) }, pairIcon(pair), h('strong', null, trainer), h('small', null, pokemon), h('small', null, info));
+      return { button, terms: [trainer, pokemon, type, role].join(' ').normalize('NFKC').toLowerCase() };
+    });
+    const status = h('p', { role: 'status' });
+    const search = h('input', { type: 'search', class: 'pair-search', autofocus: true,
+      placeholder: '搜尋訓練家、寶可夢、屬性或體系', 'aria-label': '搜尋拍組', oninput: filter });
+    dialog.replaceChildren(
+      h('header', { class: 'pair-head' }, h('h2', { id: titleId }, `選擇拍組（${SLOT_ZH[i]}）`),
+        h('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, '關閉')),
+      h('div', { class: 'pair-body' }, search,
+        h('div', { class: 'pair-grid' }, cards.map(card => card.button)),
+        h('div', { class: 'pair-foot' }, status, h('button', { type: 'button', class: 'btn',
+          'aria-pressed': String(!selected), onclick: () => choose('') }, '設為空位'))));
+    filter();
+    dialog.showModal();
+
+    function filter() {
+      const query = search.value.trim().normalize('NFKC').toLowerCase();
+      let matches = 0;
+      for (const { button, terms } of cards) {
+        button.hidden = !terms.includes(query);
+        if (!button.hidden) matches++;
+      }
+      status.textContent = matches ? `${matches} 個拍組` : '找不到符合的拍組';
+    }
+  }
+}
+
 function allyCard(R, i) {
   const slot = S.team[i], pair = slot && PAIRS[slot.pairId], u = R.units[i], o = S.allies[i], b = R.base.allies[i];
   const open = WIDE.matches || S.open.ally === i;
-  const taken = S.team.map((t, j) => (t && j !== i ? t.pairId : null));
-  const pairSel = fld('拍組', sel(`ally:${i}:pair`, `${SLOT_ZH[i]}的拍組`, slot ? slot.pairId : '',
-    [['', '（空位）'], ...Object.values(PAIRS).sort((a, c) => a.name.localeCompare(c.name, 'zh-Hant')).map(p => [p.id, p.name, taken.includes(String(p.id))])], id => setPair(i, id)));
+  const pairSel = open ? pairPicker(i, pair) : null;
   if (!u) return h('article', { class: 'unit card is-out', 'aria-label': `我方${SLOT_ZH[i]}` }, unitHead('ally', i, SLOT_ZH[i], '空位', '', open), open ? h('div', { class: 'unit-b' }, pairSel) : null);
   const stat = k => u.base[k] + u.flat[k];
   const mine = M.actionsOf(u).filter(x => x.attack);
@@ -516,7 +644,7 @@ function allyCard(R, i) {
   const lucky = [['', '（無）'], ...Object.entries(E.LUCKY).filter(x => x[1]).map(([k, v]) => [k, v.name]), ...(pair.luckyExclusive || []).map(x => [x.key, '專屬：' + x.name])];
   const body = [
     pairSel,
-    h('div', { class: 'chips' }, h('span', { class: 'chip' }, E.TYPE_ZH[pair.type] || '—'), h('span', { class: 'chip' }, E.ROLE_ZH[pair.role] || ''), pair.exRole ? h('span', { class: 'chip' }, 'EX：' + E.ROLE_ZH[pair.exRole]) : null),
+    h('div', { class: 'chips' }, h('span', { class: 'chip' }, typeLabel(pair.type)), h('span', { class: 'chip' }, E.ROLE_ZH[pair.role] || ''), pair.exRole ? h('span', { class: 'chip' }, 'EX：' + E.ROLE_ZH[pair.exRole]) : null),
     h('div', { class: 'stats' }, [['hp', 'HP'], ['atk', '攻擊'], ['spa', '特攻'], ['spe', '速度']].map(([k, t]) => h('span', null, t + ' ', h('b', null, fmt(stat(k)))))),
   ];
   const keys = [phys && ['atk', '攻擊階段'], spec && ['spa', '特攻階段']].filter(Boolean);
@@ -561,17 +689,28 @@ function allyCard(R, i) {
 }
 
 // ── 場上 ──
+const FIELD_ICON = { fire: 'sunny', water: 'rain' };
+function fieldPicker(fk, label, accessibleLabel, value, choices, on, note) {
+  const buttons = choices.map(([key, text]) => {
+    const base = key.replace('+ex', '');
+    const icon = base && base !== 'none' ? 'field-' + (FIELD_ICON[base] || base) : null;
+    return statusButton(`${fk}:${key}`, text, value === key, () => on(key), icon, key.endsWith('+ex'));
+  });
+  const group = grp(label, h('div', { class: 'status-options', role: 'group', 'aria-label': accessibleLabel }, buttons), note);
+  group.classList.add('field-picker');
+  return group;
+}
+
 function fieldStrip(R) {
   const o = S.field, b = R.base;
   const note = (k, t) => (o[k] != null ? h('small', null, `開場是 ${t}`) : null);
   const zoneOpts = [['none', '無'], ...R.profile.types.flatMap(t => [[t, `${E.TYPE_ZH[t]}領域`], [t + '+ex', `ＥＸ${E.TYPE_ZH[t]}領域`]])];
   if (!zoneOpts.some(x => x[0] === b.zone)) zoneOpts.push([b.zone, `${E.TYPE_ZH[b.zone.replace('+ex', '')] || b.zone}領域`]);
   const zoneZh = v => (zoneOpts.find(x => x[0] === v) || [0, v])[1];
-  const zone = fld('領域', sel('field:zone', '領域', o.zone != null ? o.zone : b.zone, zoneOpts, v => ovSet(o, 'zone', v, b.zone)), note('zone', zoneZh(b.zone)));
-  zone.classList.add('is-wide');   // 選單的字比較長，寬螢幕上多給一點寬度
-  const environment = (key, label, choices) => fld(label, sel(`field:${key}`, label, o[key] ?? '',
+  const zone = fieldPicker('field:zone', '領域', '領域', o.zone ?? b.zone, zoneOpts, v => ovSet(o, 'zone', v, b.zone), note('zone', zoneZh(b.zone)));
+  const environment = (key, label, choices) => fieldPicker(`field:${key}`, label, label, o[key] ?? '',
     [['', `照開場（${choices[b[key]]}）`], ...Object.entries(choices)],
-    v => { if (v === '') delete o[key]; else o[key] = v; }));
+    v => { if (v === '') delete o[key]; else o[key] = v; });
   return h('div', { class: 'strip card' }, h('h3', null, '場上'),
     grp('氣魄', stepper('field:syncBuff', '氣魄', o.syncBuff != null ? o.syncBuff : b.syncBuff, 0, 20, v => ovSet(o, 'syncBuff', v, b.syncBuff)), note('syncBuff', b.syncBuff)),
     environment('weather', '天氣', M.WEATHER), environment('terrain', '場地', M.TERRAIN), zone,
@@ -621,6 +760,8 @@ function circleList(R, o = S.field, b = R.base.circles, prefix = 'field', update
 
 // ── 行動清單的一筆 ──
 const BOOST_LABEL = { phys: '下次物理招式↑', spec: '下次特殊招式↑', sync: '下次拍組招式↑' };
+// Boost icons from https://pomatools.site/assets/images/
+const BOOST_ICONS = { phys: 'boost_physical', spec: 'boost_special', sync: 'boost_sync' };
 const BOOST_STAGES = Array.from({ length: 11 }, (_, n) => [n, `${n} 階`]);
 function actionBoosts(a, before, idx) {
   function setBoost(key, value) {
@@ -633,11 +774,13 @@ function actionBoosts(a, before, idx) {
   const { kind, stages } = before;
   const label = BOOST_LABEL[kind], fk = `act:${a.id}:seNext`;
   const seNext = a.boosts?.seNext;
+  const seActive = seNext ?? before.seNext;
   return h('div', { class: 'act-boosts' },
-    stages != null ? fld(label, sel(`act:${a.id}:${kind}`, `第 ${idx + 1} 筆・${label}`, a.boosts?.[kind] ?? '',
+    stages != null ? h('label', { class: 'fld' }, statusIcon(BOOST_ICONS[kind]),
+      sel(`act:${a.id}:${kind}`, `第 ${idx + 1} 筆・${label}`, a.boosts?.[kind] ?? '',
       [['', `沿用（${stages} 階）`], ...BOOST_STAGES], v => setBoost(kind, v === '' ? null : Number(v)))) : null,
     h('div', { class: 'line' },
-      chk(fk, '下次效果絕佳威力提升', seNext ?? before.seNext, checked => setBoost('seNext', checked)),
+      statusButton(fk, '下次效果絕佳威力提升', seActive, () => setBoost('seNext', !seActive), 'seNext'),
       seNext != null ? h('button', { type: 'button', class: 'btn', 'aria-label': `第 ${idx + 1} 筆・沿用下次效果絕佳威力提升`,
         onclick: () => { setBoost('seNext', null); focusNext = fk; render(); } }, `沿用（${before.seNext ? '有' : '無'}）`) : null));
 }
@@ -674,13 +817,14 @@ function actionFoeStatus(R, s, idx, p) {
     }
     function control(key, label, current, choices, group) {
       const value = group ? overrides[group]?.[key] : overrides[key];
-      return fld(label, sel(`act:${a.id}:${p}:${key}`, `第 ${idx + 1} 筆・${name}・${label}`, value ?? 'inherit',
-        [['inherit', `沿用（${current}）`], ...choices], v => setOverride(key, v === 'inherit' ? null : choices.find(([option]) => String(option) === v)[0], group)));
+      return fld(group === 'rebuff' ? typeLabel(key, '抵抗', value ?? current) : label, sel(`act:${a.id}:${p}:${key}`, `第 ${idx + 1} 筆・${name}・${label}`, value ?? 'inherit',
+        [['inherit', `沿用（${sgn(current)}）`], ...choices], v => setOverride(key, v === 'inherit' ? null : choices.find(([option]) => String(option) === v)[0], group)));
     }
     function flag(key, label, inherited) {
       const fk = `act:${a.id}:${p}:${key}`;
+      const active = overrides[key] ?? inherited;
       return h('div', { class: 'line' },
-        chk(fk, label, overrides[key] ?? inherited, checked => setOverride(key, checked)),
+        statusButton(fk, label, active, () => setOverride(key, !active), key),
         overrides[key] != null ? h('button', { type: 'button', class: 'btn',
           'aria-label': `第 ${idx + 1} 筆・${name}・沿用${label}`,
           onclick: () => { setOverride(key, null); focusNext = fk; render(); } }, '沿用') : null);
@@ -691,17 +835,21 @@ function actionFoeStatus(R, s, idx, p) {
     let fields;
     if (group === 'defense') {
       fields = [
-        control('def', '防禦階段', sgn(before.def), stages(R.foes[p].defDropImmune ? 0 : -6, 6)),
-        control('spd', '特防階段', sgn(before.spd), stages(-6, 6)),
-        ...R.profile.types.map(t => control(t, E.TYPE_ZH[t] + '抵抗', sgn(before.rebuff[t] || 0), stages(-3, 3), 'rebuff'))];
+        control('def', '防禦階段', before.def, stages(R.foes[p].defDropImmune ? 0 : -6, 6)),
+        control('spd', '特防階段', before.spd, stages(-6, 6)),
+        ...R.profile.types.map(t => control(t, E.TYPE_ZH[t] + '抵抗', before.rebuff[t] || 0, stages(-3, 3), 'rebuff'))];
     } else if (group === 'break') {
       fields = [
         flag('brkPhys', '物理爆擊狀態', before.brkPhys),
         flag('brkSpec', '特殊爆擊狀態', before.brkSpec)];
     } else {
+      const inherited = before.status.find(k => M.AILMENTS.includes(k));
       fields = [
-        control('ailment', '異常狀態', E.STATUS_ZH[before.status.find(k => M.AILMENTS.includes(k))] || '無', [['', '清除'], ...M.AILMENTS.map(k => [k, E.STATUS_ZH[k]])]),
-        ...E.INTERFERENCE.map(k => flag(k, E.STATUS_ZH[k], before.status.includes(k)))];
+        grp('異常狀態', ailmentPicker(`act:${a.id}:${p}:ailment`, `第 ${idx + 1} 筆・${name}・異常狀態`,
+          overrides.ailment ?? 'inherit', [['inherit', `沿用（${E.STATUS_ZH[inherited] || '無'}）`], ['', '清除']],
+          v => setOverride('ailment', v === 'inherit' ? null : v))),
+        grp('妨害狀態', h('div', { class: 'status-options', role: 'group', 'aria-label': `第 ${idx + 1} 筆・${name}・妨害狀態` },
+          E.INTERFERENCE.map(k => flag(k, E.STATUS_ZH[k], before.status.includes(k)))))];
     }
     return [
       seg(fk, `${name}・設定類別`, group, [['status', '狀態'], ['defense', '防禦／抵抗'], ['break', '爆擊']], v => { S.det[fk] = v; }),
@@ -722,15 +870,23 @@ function actionField(R, s, idx) {
   }
   function choice(key, label, choices) {
     const inherited = choices.find(([v]) => v === b[key])?.[1] ?? b[key];
-    return fld(label, sel(`${prefix}:${key}`, `第 ${idx + 1} 筆・${label}`, o[key] ?? '',
-      [['', `沿用（${inherited}）`], ...choices], v => set(key, v === '' ? null : key === 'syncBuff' ? Number(v) : v)));
+    const options = [['', `沿用（${inherited}）`], ...choices];
+    const name = `第 ${idx + 1} 筆・${label}`;
+    return key === 'syncBuff'
+      ? fld(label, sel(`${prefix}:${key}`, name, o[key] ?? '', options, v => set(key, v === '' ? null : Number(v))))
+      : fieldPicker(`${prefix}:${key}`, label, name, o[key] ?? '', options, v => set(key, v === '' ? null : v));
   }
   function reset(key, label) {
     return o[key] != null ? h('button', { type: 'button', class: 'btn', 'aria-label': `沿用${label}`,
       onclick: () => { set(key, null); render(); } }, '沿用') : null;
   }
   function flag(key, label) {
-    return h('div', { class: 'line' }, chk(`${prefix}:${key}`, label, o[key] ?? b[key], v => set(key, v)), reset(key, label));
+    const fk = `${prefix}:${key}`;
+    const active = o[key] ?? b[key];
+    const control = key === 'cheer'
+      ? chk(fk, label, active, v => set(key, v))
+      : statusButton(fk, label, active, () => set(key, !active), key);
+    return h('div', { class: 'line' }, control, reset(key, label));
   }
   const count = Object.keys(o).length;
   return more(prefix, '出招前的場上狀態', count ? `已改 ${count} 項` : '沿用', () => [
@@ -760,7 +916,9 @@ function actRow(R, s, idx) {
   const lead = hitPos.includes(a.target) ? a.target : hitPos[0];
   return h('li', { class: 'act card' },
     h('span', { class: 'n num', 'aria-hidden': 'true' }, idx + 1),
-    h('div', { class: 'who' }, who), h('div', { class: 'mv' }, mv),
+    h('div', { class: 'who' }, who),
+    h('div', { class: o?.kind === 'sync' ? 'mv has-sync-icon' : 'mv' },
+      o?.kind === 'sync' ? statusIcon('sync-move') : null, mv),
     tg || flags ? h('div', { class: 'opt' }, tg, flags) : null,
     h('button', { type: 'button', class: 'btn is-icon del', 'aria-label': `刪除第 ${idx + 1} 筆`, 'data-fk': `act:${a.id}:del`, onclick: () => { S.actions.splice(idx, 1); render(); } }, '✕'),
     h('div', { class: 'damage' }, o ? actionField(R, s, idx) : null, s.beforeBoosts ? actionBoosts(a, s.beforeBoosts, idx) : null,
