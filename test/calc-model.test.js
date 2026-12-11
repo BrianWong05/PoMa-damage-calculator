@@ -403,4 +403,18 @@ t('行動中太晶化：某一筆行動前手動太晶化，從那一筆起都�
   assert.ok(steps[2].dmg > 0);
 });
 
+t('傷害挑戰依弱點與在場數計算，門票及道館規則不套用', () => {
+  const challenge = (count, weak, def = 83) => one({ mode: 'challenge', challenge: { count, weak, def, spd: 83 },
+    rules: ['P'], cheer: true, foes: { center: { present: false } } });
+  const single = challenge(1, 'fighting'), triple = challenge(3, 'fighting');
+  assert.deepStrictEqual(Object.keys(single.steps[0].hits), ['center']);
+  assert.strictEqual(Object.keys(triple.steps[0].hits).length, 3);
+  assert.strictEqual(single.foes.center.hp, Infinity);
+  assert.strictEqual(single.base.syncBuff, 0);
+  assert.strictEqual(single.base.cheer, false);
+  assert.ok(single.total > challenge(1, 'fighting', 166).total);
+  assert.ok(triple.total > 0);
+  assert.strictEqual(challenge(3, 'fire').total, 0);
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);

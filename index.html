@@ -230,6 +230,7 @@ button.hex:focus-visible::before { inset: 4px; }
 .action-option:hover, .action-option[aria-pressed="true"] { background: var(--color-fill); }
 .action-option[aria-pressed="true"] { border-color: var(--color-accent); }
 .action-option:focus-visible { outline-offset: -2px; }
+.type-menu:popover-open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4xs); }
 .action-option:disabled { color: var(--color-muted); cursor: not-allowed; }
 .act > .opt { grid-area: opt; display: grid; grid-template-columns: minmax(0, 1fr) 11rem; align-items: center; gap: var(--space-2xs); }
 @media (max-width: 27.49rem) { .act > .opt { grid-template-columns: minmax(0, 1fr); } }
@@ -383,7 +384,7 @@ function h(tag, attrs, ...kids) {
 // ── 資料和存檔 ──
 // 這一頁有自己的存檔。還沒改過任何東西時不存，所以每次打開都照對戰模擬器現在存的隊伍；改過之後才存在這台裝置上。
 const KEY = 'gym5-calc-v1', SIM_KEY = 'gym5-sim-v2';
-const DATA = ['leader', 'round', 'tickets', 'cheer', 'ruleSet', 'rules', 'seMode', 'config', 'team', 'foes', 'allies', 'field', 'actions', 'bench'];
+const DATA = ['mode', 'challenge', 'leader', 'round', 'tickets', 'cheer', 'ruleSet', 'rules', 'seMode', 'config', 'team', 'foes', 'allies', 'field', 'actions', 'bench'];
 const readJSON = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
 const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const arr = v => (Array.isArray(v) ? v : []);
@@ -400,6 +401,13 @@ const copySlot = t => (t && PAIRS[t.pairId] ? JSON.parse(JSON.stringify({ ...bla
 function shape(d) {
   d = obj(d);
   return {
+    mode: d.mode === 'challenge' ? 'challenge' : 'gym',
+    challenge: {
+      weak: E.TYPE_KEYS.slice(2).includes(d.challenge?.weak) ? d.challenge.weak : 'fighting',
+      count: d.challenge?.count === 3 ? 3 : 1,
+      def: Math.max(1, Math.min(9999, Number(d.challenge?.def) || 83)),
+      spd: Math.max(1, Math.min(9999, Number(d.challenge?.spd) || 83)),
+    },
     leader: G.leaders.some(l => l.key === d.leader) ? d.leader : G.leaders[0].key,
     round: Math.min(G.rounds.length, Math.max(1, Number(d.round) || 7)),
     tickets: Math.min(3, Math.max(1, Number(d.tickets) || 3)),
@@ -575,10 +583,10 @@ function rulesLine(R) {
 function foeCard(R, p) {
   const f = R.foes[p], o = S.foes[p], b = R.base.foes[p], cats = R.profile.cats;
   const open = WIDE.matches || S.open.foe === p;
-  const body = [h('div', { class: 'line' }, chk(`foe:${p}:present`, '在場', f.present, v => { o.present = v; }),
-    h('span', { class: 'facts' }, 'HP ', h('b', null, fmt(f.maxHp)), '　弱點 ', h('b', null, typeLabel(f.weak))))];
+  const body = [h('div', { class: 'line' }, S.mode === 'gym' && chk(`foe:${p}:present`, '在場', f.present, v => { o.present = v; }),
+    h('span', { class: 'facts' }, 'HP ', h('b', null, f.maxHp === Infinity ? '∞' : fmt(f.maxHp)), '　弱點 ', h('b', null, typeLabel(f.weak))))];
   if (f.present) {
-    body.push(h('div', { class: 'rowc' }, h('span', { class: 'lab' }, '開場時的 HP %'), numIn(`foe:${p}:hp`, `${POS_ZH[p]}開場時的 HP %`, o.hpPct == null ? 100 : o.hpPct, 1, 100, v => { o.hpPct = v; }, 0.1)));
+    if (S.mode === 'gym') body.push(h('div', { class: 'rowc' }, h('span', { class: 'lab' }, '開場時的 HP %'), numIn(`foe:${p}:hp`, `${POS_ZH[p]}開場時的 HP %`, o.hpPct == null ? 100 : o.hpPct, 1, 100, v => { o.hpPct = v; }, 0.1)));
     const reb = o.rebuff;
     const changed = ['def', 'spd', 'brkPhys', 'brkSpec', 'ailment', ...E.INTERFERENCE].filter(k => o[k] != null).length + Object.keys(reb).length;
     body.push(more(`foe:${p}:start`, '開場狀態', changed ? `改了 ${changed} 項` : '照開場', () => {
@@ -615,7 +623,7 @@ function foeCard(R, p) {
     }, true));
   }
   return h('article', { class: 'unit card' + (f.present ? '' : ' is-out'), 'aria-label': `${POS_ZH[p]}的對手` },
-    unitHead('foe', p, POS_ZH[p], f.mon, f.present ? `HP ${wan(f.maxHp)}` : '不在場', open), open ? h('div', { class: 'unit-b' }, body) : null);
+    unitHead('foe', p, POS_ZH[p], f.mon, f.present ? `HP ${f.maxHp === Infinity ? '∞' : wan(f.maxHp)}` : '不在場', open), open ? h('div', { class: 'unit-b' }, body) : null);
 }
 
 // ── 我方一欄 ──
@@ -775,7 +783,7 @@ function fieldStrip(R) {
       stepper('field:syncBuff', '氣魄', o.syncBuff ?? b.syncBuff, 0, 20, v => ovSet(o, 'syncBuff', v, b.syncBuff))), note('syncBuff', b.syncBuff)),
     environment('weather', '天氣', M.WEATHER), environment('terrain', '場地', M.TERRAIN), zone,
     h('div', { class: 'line field-flags' },
-      chk('field:cheer', '有聲援', S.cheer, v => { S.cheer = v; }),
+      S.mode === 'gym' && chk('field:cheer', '有聲援', S.cheer, v => { S.cheer = v; }),
       openingFlag('field:oppPhysDR', '對手物理減傷', o, 'oppPhysDR', b.oppPhysDR),
       openingFlag('field:oppSpecDR', '對手特殊減傷', o, 'oppSpecDR', b.oppSpecDR)),
     circleList(R));
@@ -1022,18 +1030,18 @@ function actionField(R, s, idx) {
       choice('weather', '天氣', Object.entries(M.WEATHER)), choice('terrain', '場地', Object.entries(M.TERRAIN)),
       choice('zone', '領域', [['none', '無'], ...Object.entries(E.TYPE_ZH).filter(([k]) => k !== 'stellar').flatMap(([k, t]) => [[k, t + '領域'], [k + '+ex', 'EX ' + t + '領域']])]),
       choice('syncBuff', '氣魄', Array.from({ length: 21 }, (_, i) => [i, String(i)]))),
-    h('div', { class: 'line' }, flag('cheer', '有聲援'), flag('oppPhysDR', '對手物理減傷'), flag('oppSpecDR', '對手特殊減傷')),
+    h('div', { class: 'line' }, S.mode === 'gym' && flag('cheer', '有聲援'), flag('oppPhysDR', '對手物理減傷'), flag('oppSpecDR', '對手特殊減傷')),
     circleList(R, o, b.circles, prefix, list => set('circles', list)), reset('circles', '鬥陣')]);
 }
 
-function actionPicker(fk, label, value, options, on, placeholder) {
+function actionPicker(fk, label, value, options, on, placeholder, columns = 1) {
   const id = `picker-${fk}`;
   const selected = options.find(option => option.value === value);
   const trigger = h('button', {
     type: 'button', class: 'inp action-trigger', 'data-fk': fk, popovertarget: id,
     'aria-label': `${label}：${selected?.name || placeholder}`, disabled: !options.length,
   }, selected?.icon?.(), h('span', null, selected?.name || placeholder));
-  const menu = h('div', { id, class: 'action-menu', popover: 'auto', role: 'group', 'aria-label': label,
+  const menu = h('div', { id, class: columns === 2 ? 'action-menu type-menu' : 'action-menu', popover: 'auto', role: 'group', 'aria-label': label,
     onbeforetoggle: e => {
       if (e.newState !== 'open') return;
       const rect = trigger.getBoundingClientRect();
@@ -1047,11 +1055,13 @@ function actionPicker(fk, label, value, options, on, placeholder) {
       });
     },
     onkeydown: e => {
-      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const offset = { ArrowDown: columns, ArrowUp: -columns,
+        ...(columns === 2 ? { ArrowRight: 1, ArrowLeft: -1 } : {}) }[e.key];
+      if (!offset) return;
       e.preventDefault();
       const buttons = [...menu.querySelectorAll('button:enabled')];
       const current = buttons.indexOf(document.activeElement);
-      const next = current + (e.key === 'ArrowDown' ? 1 : -1);
+      const next = current + offset;
       buttons[(next + buttons.length) % buttons.length]?.focus();
     },
   }, options.map(option => h('button', {
@@ -1064,7 +1074,7 @@ function actionPicker(fk, label, value, options, on, placeholder) {
       focusNext = fk;
       render();
     },
-  }, option.icon?.(), h('span', null, h('strong', null, option.name), h('small', null, option.detail())))));
+  }, option.icon?.(), h('span', null, h('strong', null, option.name), option.detail && h('small', null, option.detail())))));
   return h('div', { class: 'sel' }, trigger, menu);
 }
 
@@ -1085,7 +1095,7 @@ function actRow(R, s, idx) {
     v => { a.slot = v; a.key = ''; delete a.boosts; delete a.actor; }, '選擇拍組');
   const mv = actionPicker(`act:${a.id}:key`, `第 ${idx + 1} 筆・招式`, o?.key, moves,
     v => { a.key = v; delete a.boosts; }, '選擇招式');
-  const tg = o && o.pickFoe ? sel(`act:${a.id}:target`, `第 ${idx + 1} 筆・目標`, a.target || 'center', POS.map(p => [p, `打${POS_ZH[p]}・${R.foes[p].mon}`]), v => { a.target = v; })
+  const tg = o && o.pickFoe ? sel(`act:${a.id}:target`, `第 ${idx + 1} 筆・目標`, S.mode === 'challenge' && S.challenge.count === 1 ? 'center' : a.target || 'center', POS.filter(p => S.mode === 'gym' || R.foes[p].present).map(p => [p, `打${POS_ZH[p]}・${R.foes[p].mon}`]), v => { a.target = v; })
     : o && o.pickAlly ? sel(`act:${a.id}:ally`, `第 ${idx + 1} 筆・對象`, a.ally == null ? a.slot : a.ally, [0, 1, 2].filter(i => R.units[i]).map(i => [i, `給${R.units[i].name}`]), v => { a.ally = Number(v); }) : null;
   // 要害機率是 0% 或 100% 時勾不勾都一樣，鎖住並顯示實際結果
   const pc = Object.values(s.hits).map(x => x.pCrit);
@@ -1133,11 +1143,12 @@ function tally(R) {
     h('div', { class: 'tally-foes' }, POS.map(p => {
       const f = R.foes[p];
       if (!f.present) return h('div', { class: 'tf is-out' }, h('div', { class: 'tf-n' }, `${POS_ZH[p]} ${f.mon}`), h('div', { class: 'tf-d' }, '—'), h('div', { class: 'bar' }), h('div', { class: 'tf-r' }, '不在場'));
+      if (S.mode === 'challenge') return h('div', { class: 'tf' }, h('div', { class: 'tf-n' }, POS_ZH[p]), h('div', { class: 'tf-d' }, fmt(f.dealt)));
       return h('div', { class: 'tf' }, h('div', { class: 'tf-n' }, `${POS_ZH[p]} ${f.mon}`), h('div', { class: 'tf-d' }, fmt(f.dealt)),
         h('div', { class: 'bar', role: 'img', 'aria-label': `剩餘 HP ${pct(f.hp / f.maxHp)}` }, h('i', { style: `width:${(f.hp / f.maxHp * 100).toFixed(2)}%` })),
         h('div', { class: 'tf-r' }, h('span', { class: 'cut' }, `打掉 ${pct(f.dealt / f.maxHp)}・`), `剩 ${pct(f.hp / f.maxHp)}`));
     })),
-    h('div', { class: 'tally-sum' }, h('span', null, '合計 ', h('b', null, fmt(R.total))), h('span', null, '分數 ', h('b', null, fmt(R.score)))));
+    h('div', { class: 'tally-sum' }, h('span', null, '合計 ', h('b', null, fmt(R.total))), S.mode === 'gym' && h('span', null, '分數 ', h('b', null, fmt(R.score)))));
 }
 
 function addAction(R) {
@@ -1159,7 +1170,7 @@ function render() {
       h('button', { type: 'button', class: 'btn', 'data-fk': 'reset', disabled: snap === freshSnap, onclick: reset }, '全部重設')));
   let R;
   try {
-    R = M.run({ gym: G, pairs: PAIRS, team: S.team, leader: S.leader, round: S.round, tickets: S.round >= 4 ? S.tickets : 3, cheer: S.cheer, ruleSet: S.ruleSet, rules: S.rules, config: S.seMode ? { ...S.config, seRuleMode: S.seMode } : S.config,
+    R = M.run({ mode: S.mode, challenge: S.challenge, gym: G, pairs: PAIRS, team: S.team, leader: S.leader, round: S.round, tickets: S.round >= 4 ? S.tickets : 3, cheer: S.cheer, ruleSet: S.ruleSet, rules: S.rules, config: S.seMode ? { ...S.config, seRuleMode: S.seMode } : S.config,
       foes: S.foes, allies: S.allies, field: S.field, actions: S.actions });
   } catch (err) {
     // 算不出來的狀態不存檔：重新整理會回到上一次算得出來的樣子，也可以按全部重設
@@ -1176,11 +1187,18 @@ function render() {
     saveFailed ? h('p', { class: 'notice is-warn', role: 'status' }, '這個瀏覽器不讓這一頁存資料，重新整理後會回到一開始的樣子。') : null,
     h('section', { class: 'sec', 'aria-label': '對手' },
       h('div', { class: 'sec-h' }, h('h2', null, '對手'),
-        sel('battle:leader', '館主', S.leader, G.leaders.map(l => [l.key, l.name]), v => { S.leader = v; S.ruleSet = 0; S.rules = null; S.foes = blankFoes(); }, true),
+        sel('battle:mode', '對戰模式', S.mode, [['gym', '道館對戰'], ['challenge', '傷害挑戰']], v => { S.mode = v; S.open.foe = 'center'; }, true),
+        S.mode === 'challenge' ? [
+          actionPicker('challenge:weak', '關卡弱點', S.challenge.weak,
+            E.TYPE_KEYS.slice(2).map(t => ({ value: t, name: E.TYPE_ZH[t] + '弱點', icon: () => typeIcon(t) })),
+            v => { S.challenge.weak = v; }, '選擇弱點', 2),
+          sel('challenge:count', '對手數量', S.challenge.count, [[1, '單體'], [3, '三體']], v => { S.challenge.count = Number(v); }, true),
+          ...[['def', '防禦'], ['spd', '特防']].map(([k, label]) => grp(label, numIn('challenge:' + k, label, S.challenge[k], 1, 9999, v => { S.challenge[k] = v; }))),
+        ] : [sel('battle:leader', '館主', S.leader, G.leaders.map(l => [l.key, l.name]), v => { S.leader = v; S.ruleSet = 0; S.rules = null; S.foes = blankFoes(); }, true),
         sel('battle:round', '輪數', S.round, G.rounds.map(r => [r.n, r.stage]), v => { S.round = Number(v); S.ruleSet = 0; S.rules = null; }, true),
-        S.round >= 4 ? sel('battle:tickets', '門票', S.tickets, G.tickets.map(t => [t.n, `${t.n} 張券・氣魄 +${t.buff}`]), v => { S.tickets = Number(v); }, true) : null),
-      rulesLine(R),
-      h('div', { class: 'trio' }, POS.map(p => foeCard(R, p)))),
+        S.round >= 4 ? sel('battle:tickets', '門票', S.tickets, G.tickets.map(t => [t.n, `${t.n} 張券・氣魄 +${t.buff}`]), v => { S.tickets = Number(v); }, true) : null]),
+      S.mode === 'challenge' ? h('p', { class: 'sec-note' }, '只有命中弱點才會造成傷害。防禦與特防預設為比較用估值，可自行調整。') : rulesLine(R),
+      h('div', { class: 'trio' }, POS.filter(p => S.mode === 'gym' || R.foes[p].present).map(p => foeCard(R, p)))),
     h('section', { class: 'sec', 'aria-label': '我方' },
       h('div', { class: 'sec-h' }, h('h2', null, '我方'), teamPicker()),
       undoNote('pick'),

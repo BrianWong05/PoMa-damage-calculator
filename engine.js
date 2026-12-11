@@ -162,11 +162,12 @@
       const npc = leader.npcs[pos];
       const st = (start && start[pos]) || {};
       const hpPct = st.hpPct == null ? 100 : clamp(st.hpPct, 0, 100);
+      const startHp = hpPct === 0 ? 0 : Math.round(s.hp * hpPct / 100);
       const tm = mech.trainedMind ? mech.trainedMind[unit] : null;
       const tmRank = tm ? tm[Math.min(round, tm.length) - 1] : (mech.spdMit != null ? mech.spdMit : 5);
       out[pos] = {
         pos, unit, trainer: npc.trainer, mon: npc.mon,
-        maxHp: s.hp, hp: Math.round(s.hp * hpPct / 100), startHp: Math.round(s.hp * hpPct / 100),
+        maxHp: s.hp, hp: startHp, startHp,
         def: s.def, spd: s.spd, spe: s.spe || 0, weak: leader.weakKey,
         stages: { def: 0, spd: 0, ...(st.stages || {}) },
         // （防禦下降無效的館主，開場防禦不會是負的）

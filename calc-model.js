@@ -144,11 +144,24 @@
    * }
    * foes／allies／field 裡沒填（null）的欄位照開場狀態，含首次上場時的被動。 */
   function run(ctx) {
+    const challenge = ctx.mode === 'challenge';
+    if (challenge) {
+      const { weak, def, spd } = ctx.challenge;
+      const stats = { hp: Infinity, def, spd };
+      const npcs = Object.fromEntries(POS.map(p => [p, { mon: '挑戰對手' }]));
+      const gym = {
+        leaders: [{ key: 'challenge', weakKey: weak, npcs, rules: [[['E']]] }],
+        rounds: [{ center: stats, side: stats }],
+        mechanics: { challenge: { defMit: 0, spdMit: 0 } },
+        tickets: Array(3).fill({ buff: 0, time: '3:00' }),
+      };
+      ctx = { ...ctx, gym, leader: 'challenge', round: 1, cheer: false, rules: null, ruleSet: 0 };
+    }
     const foesIn = ctx.foes || {}, alliesIn = ctx.allies || [], fieldIn = ctx.field || {};
     const enemyStart = {};
     for (const p of POS) {
       const f = foesIn[p] || {};
-      enemyStart[p] = { hpPct: f.present === false ? 0 : (f.hpPct == null ? 100 : f.hpPct), stages: { def: 0, spd: 0 }, status: [] };
+      enemyStart[p] = { hpPct: challenge ? (p === 'center' || ctx.challenge.count === 3 ? 100 : 0) : (f.present === false ? 0 : (f.hpPct ?? 100)), stages: { def: 0, spd: 0 }, status: [] };
     }
     // 對手不自己行動：引擎的「我方每 N 次行動，對手行動一次」設成 N＝Infinity，永遠輪不到
     const st = E.createBattle({
@@ -184,6 +197,7 @@
       if (a.tera === true) E.terastallize(st, u);
     });
     applyField(st, fieldIn);
+    if (challenge) st.cheer = false;
     for (const p of POS) {
       const f = foesIn[p] || {}, e = st.enemies[p];
       applyFoeStatus(e, f);
@@ -202,6 +216,7 @@
       const opt = opts.find(o => o.key === a.key) || opts[0] || null;
       const beforeField = readField(st);
       if (opt && a.field) applyField(st, a.field);
+      if (challenge) st.cheer = false;
       const beforeFoes = {};
       for (const p of POS) {
         const e = st.enemies[p];
@@ -225,7 +240,7 @@
         if (typeof overrides.seNext === 'boolean') u.seNext = overrides.seNext;
       }
       st.cfg.critAssume = a.crit === '1' ? 'hit' : 'miss';
-      const res = E.act(st, opt ? { slot: a.slot, kind: opt.kind, moveId: opt.moveId, target: a.target, allyTarget: a.ally, miss: a.miss === true } : { slot: a.slot, kind: 'move', moveId: null });
+      const res = E.act(st, opt ? { slot: a.slot, kind: opt.kind, moveId: opt.moveId, target: challenge && ctx.challenge.count === 1 ? 'center' : a.target, allyTarget: a.ally, miss: a.miss === true } : { slot: a.slot, kind: 'move', moveId: null });
       still();
       const hits = {};
       for (const hh of res.hits) {
@@ -242,7 +257,7 @@
       return [p, { pos: p, mon: e.mon, trainer: e.trainer, weak: e.weak, maxHp: e.maxHp, startHp: e.startHp, present: e.startHp > 0, dealt: dealt[p], hp: Math.max(0, e.startHp - dealt[p]), defDropImmune: e.defDropImmune }];
     }));
     return {
-      steps, foes, total, score: E.scoreOf(ctx.gym, ctx.round, total), totalMax: POS.reduce((a, p) => a + st.enemies[p].maxHp, 0),
+      steps, foes, total, score: challenge ? total : E.scoreOf(ctx.gym, ctx.round, total), totalMax: POS.reduce((a, p) => a + st.enemies[p].maxHp, 0),
       base, profile, units: st.units, theme: st.theme, final: E.snapshot(st), syncCd: st.syncCd, syncBuff: st.syncBuff,
       regionCount: Object.fromEntries(REGIONS.map(([, zh]) => [zh, st.units.filter(u => u && (u.pair.tags || []).includes(zh)).length])),
     };
