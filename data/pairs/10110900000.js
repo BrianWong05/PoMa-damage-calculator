@@ -491,6 +491,13 @@
                 }
               ]
             }
+          ],
+          "extends": [
+            {
+              "field": "weather",
+              "key": "rain",
+              "sec": 30
+            }
           ]
         },
         "encoded": true,
@@ -507,9 +514,25 @@
         "kind": "passive",
         "name": "俏皮人魚的潛力",
         "effect": {
-          "notes": "此效果尚未模擬。"
+          "triggers": [
+            {
+              "on": "firstDepleteMove",
+              "moveId": 8201,
+              "do": [
+                {
+                  "op": "syncCd",
+                  "n": -3
+                },
+                {
+                  "op": "restoreUse",
+                  "moveId": 8201,
+                  "n": 1
+                }
+              ]
+            }
+          ]
         },
-        "encoded": false,
+        "encoded": true,
         "desc": "當「關都的分析」的使用次數首次變成０時，會讓發動拍組招式所需的行動數減少３次。當「關都的分析」的使用次數首次變成０時，會幫該招式的使用次數回復１次。"
       },
       {
@@ -658,9 +681,15 @@
         "kind": "passive",
         "name": "關都鬥陣（特殊）時間延長５",
         "effect": {
-          "notes": "此效果尚未模擬。"
+          "extends": [
+            {
+              "field": "circle",
+              "key": "kanto_spec",
+              "sec": 50
+            }
+          ]
         },
-        "encoded": false,
+        "encoded": true,
         "desc": "我方場地變成關都鬥陣（特殊）的瞬間在場上時，會延長關都鬥陣（特殊）的持續時間。"
       },
       {
@@ -1144,7 +1173,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterSync",
+              "on": "teamSync",
               "do": [
                 {
                   "op": "upNext",
@@ -1217,8 +1246,45 @@
         "id": 16030504,
         "name": "鬥陣時拍組招式威力↑４",
         "desc": "當我方場地為任一鬥陣時，會提高拍組招式的威力。",
-        "notes": "此效果尚未模擬。",
         "key": "arcLucky16030504"
+      },
+      {
+        "id": 12020109,
+        "name": "招式後招式計量槽增加９",
+        "desc": "招式成功時，會幫自己增加１條招式計量槽。",
+        "triggers": [
+          {
+            "on": "afterMove",
+            "requireHit": true,
+            "do": [
+              {
+                "op": "gauge",
+                "n": 1,
+                "chance": 1
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky12020109"
+      },
+      {
+        "id": 17087303,
+        "name": "首次上場時拍組招式增強Ｇ３",
+        "desc": "首次上場時，會提高我方全體拍組的下次拍組招式威力增強３階段。",
+        "triggers": [
+          {
+            "on": "battleStart",
+            "do": [
+              {
+                "op": "upNext",
+                "n": 3,
+                "cat": "sync",
+                "who": "allies"
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky17087303"
       }
     ],
     "notes": [

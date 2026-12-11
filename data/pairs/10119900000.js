@@ -488,9 +488,21 @@
         "kind": "passive",
         "name": "阿羅拉的熱情：首次次數為０時招式次數回復１",
         "effect": {
-          "notes": "此效果尚未模擬。"
+          "triggers": [
+            {
+              "on": "firstDepleteMove",
+              "moveId": 8218,
+              "do": [
+                {
+                  "op": "restoreUse",
+                  "moveId": 8218,
+                  "n": 1
+                }
+              ]
+            }
+          ]
         },
-        "encoded": false,
+        "encoded": true,
         "desc": "當招式的使用次數首次變成０時，會幫該招式的使用次數回復１次。"
       },
       {
@@ -508,6 +520,11 @@
             {
               "field": "zone",
               "key": "normal",
+              "sec": 30
+            },
+            {
+              "field": "circle",
+              "key": "alola_phys",
               "sec": 30
             }
           ]
@@ -1270,6 +1287,44 @@
           }
         ],
         "key": "arcLucky18040709"
+      },
+      {
+        "id": 12020109,
+        "name": "招式後招式計量槽增加９",
+        "desc": "招式成功時，會幫自己增加１條招式計量槽。",
+        "triggers": [
+          {
+            "on": "afterMove",
+            "requireHit": true,
+            "do": [
+              {
+                "op": "gauge",
+                "n": 1,
+                "chance": 1
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky12020109"
+      },
+      {
+        "id": 17087303,
+        "name": "首次上場時拍組招式增強Ｇ３",
+        "desc": "首次上場時，會提高我方全體拍組的下次拍組招式威力增強３階段。",
+        "triggers": [
+          {
+            "on": "battleStart",
+            "do": [
+              {
+                "op": "upNext",
+                "n": 3,
+                "cat": "sync",
+                "who": "allies"
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky17087303"
       }
     ],
     "notes": [

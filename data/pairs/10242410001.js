@@ -581,6 +581,7 @@
           "triggers": [
             {
               "on": "afterMove",
+              "requireHit": true,
               "moveId": 249,
               "do": [
                 {
@@ -767,6 +768,7 @@
           "triggers": [
             {
               "on": "afterMove",
+              "requireHit": true,
               "moveId": 370,
               "do": [
                 {
@@ -1503,6 +1505,7 @@
           "triggers": [
             {
               "on": "afterMove",
+              "requireHit": true,
               "moveId": 503,
               "do": [
                 {
@@ -1987,7 +1990,7 @@
                   "n": -1
                 }
               ],
-              "first": true
+              "firstMoveUse": true
             }
           ]
         },
@@ -2191,7 +2194,7 @@
                   "key": "rain"
                 }
               ],
-              "first": true
+              "firstMoveUse": true
             }
           ]
         },

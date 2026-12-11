@@ -109,8 +109,11 @@ Every effect may carry `if: Cond` to apply only when the condition holds.
 | `mega` | — | mega evolve the user |
 | `heal` | — | team healed (engine only tracks "HP full") |
 | `note` | `text` | anything else worth showing in the log |
+| `hazard` | `type` | 讓對手場地變成某屬性的傷害場地（隱形岩）。只記種類，持續傷害和時間不模擬，設定後一直存在 |
 
 Per-tag scaling: any effect with `n` may add `perTag: '伽勒爾', perTagN: -1, cap: 3` meaning n + perTagN × (number of team pairs with that tag − 1), absolute value capped. Circles are different: their level counts the setter (1 pair ×1.2, max ×1.4). Example Galar Rush: `{ op: 'syncCd', n: -1, perTag: '伽勒爾', perTagN: -1, cap: 3 }`.
+
+Scaled amount: an effect may use `scale: <source>, cap, sign, mul` instead of `n`: amount = sign × mul × clamp(source, 0, cap). Sources: a stat key (own stage), `syncBoost`, `syncBuff`, `hitTargets`, `spentGauge` (with the move's `variableGauge`), `spentBoost` (下次物理／特殊增強 consumed by this attack). Example 「提高的階段數為消耗量的２倍」: `{ op: 'upNext', cat: 'phys', who: 'self', scale: 'spentBoost', cap: 5, mul: 2 }`.
 
 ## Passive
 
@@ -122,7 +125,9 @@ Per-tag scaling: any effect with `n` may add `perTag: '伽勒爾', perTagN: -1, 
   extends: [{ field: 'circle' | 'zone' | 'weather', key: 'galar_phys' | 'fighting' | 'sunny', sec: 30 }],   // "延長…的持續時間" while this pair is on the field; extension N = N×10 s (use the PassiveSkillChild rank)
   teamOnce: 'galarRush',            // same-name passives on several team members do not stack
   gaugeAccel: [{ n: 2, cond: { k: 'zone', type: 'fighting' } }],   // "…時招式計量槽加速Ｎ": gauge × [1 + ΣN×25% / team size] while cond holds
-  critStage: [{ scope: 'sync', n: 1 }],   // "使出拍組招式攻擊時，容易擊中要害" = +1 crit stage for that scope (optional moveId)
+  critStage: [{ scope: 'sync', n: 1 }],   // "使出拍組招式攻擊時，容易擊中要害" = +1 crit stage for that scope (optional moveId, cond)
+  targetsAllScope: 'moveAndSync',   // 「攻擊對象會變成全體」：這個範圍內原本打單體的攻擊改打全體，威力不分攤
+  gaugeCostDown: 1,                 // 「寶可夢招式計量槽消耗量減少Ｎ」
   maxTargetsAll: true,              // makes this pair's Max move hit all opponents
   maxHitsAllNoSpread: true,         // ...without the multi-target power reduction
   notes: '...'
@@ -142,8 +147,20 @@ PowerUp: `{ scope, value, cond, who, cat, type, moveId, perTag, perTagN?, tag, c
 Trigger: `{ on, do: [Effect], first, moveId, group, cat, if, requireHit }`
 - `on`: battleStart (首次上場時 / 上場時), afterSync (this pair used its sync move; add `first: true` for 首次使出拍組招式時), allyAfterSync (another pair used a sync move), teamSync (any pair incl. self used a sync move), afterMax (使出拍組極巨化招式後), afterTrainer (this pair's trainer move), allyTrainer (another pair's trainer move), afterAttackHit (this pair's Pokémon move / buddy move hit; 使出招式攻擊成功時), afterMove (any Pokémon move by this pair), selfSetCircle (當自己將我方場地變成任一鬥陣時)
 - `moveId` / `group` / `cat`: restrict to a specific move (grid passives attached to one move), to buddy moves (`group: 'buddy'` for 同步招式), or to a category
+- Trainer moves and items (`group: 'trainer'` / `'item'`) only fire `afterTrainer`, never `afterMove`: a grid passive attached to one of them (「招式後…」) must use `on: 'afterTrainer'` with its `moveId`.
+- `requireHit` (招式成功時): an attack must hit a target; a status move counts unless it was marked as missed.
+- `firstMoveUse: true` (首次招式成功時): only the first successful use of that move.
+- `firstDepleteMove` with `moveId` (當「X」的使用次數首次變成０時): fires once, when that move's uses first run out.
+- `teamSetCircle` (當我方將我方場地變成任一鬥陣時): any pair on the team, including this one, sets a circle.
+- 「我方隊伍使出拍組招式後」 is `teamSync` (any pair's sync move), not `afterSync` (this pair's own).
+- On a grid passive bound to one move (type 8), 「首次使出招式攻擊成功時」 means that move's first hit: use `moveId` + `firstMoveUse`, not `first` (which means the pair's first hit with any move).
+- Enemy-directed effects on triggers that are not an attack (battleStart, afterTrainer, team/field triggers) must use `who: 'opps'`: `hitTargets` and `target` are empty there, so the effect would silently do nothing.
+- 「若使出有連續效果的招式，則在每次攻擊命中時…」: `afterAttackHit` fires once per action. For a move with `hits: N`, add a second trigger with that `moveId` repeating the effect N − 1 times.
 
-Cond (string or object): always, superEffective, crit, anyCircle, rain, sunny, {k:'weather', key}, {k:'usesLeft', moveId, n}, {k:'circle', key}, targetStatus, targetConfused, targetFlinched, {k:'targetBreak', cat}, unscathed (HP full), mega, {k:'selfStatUp', stat}, firstUse, {k:'zone', type}, sunny
+Cond (string or object): always, superEffective, crit, anyCircle, rain, sunny, {k:'weather', key}, {k:'usesLeft', moveId, n}, {k:'circle', key}, targetStatus, targetConfused, targetFlinched, {k:'targetBreak', cat}, unscathed (HP full), mega, {k:'selfStatUp', stat}, firstUse, {k:'zone', type}, sunny,
+{k:'weather', key, ex: true} (EX weather only), anyField (any weather, terrain or zone), physBoost (own 下次物理增強 > 0),
+{k:'and', of: [Cond, ...]}, {k:'cast', moveId, min, max} (times this pair used the move before, min defaults to 1; with only max the floor is 0),
+{k:'targetStatDown', stat} (target's stat stage below 0), tera (this pair is terastallized), {k:'enemyCount', n} (live enemies), {k:'hitCount', n} (targets hit by this action; for triggers), {k:'hazard', type}
 
 If a passive needs a condition or trigger that is not in this list, do NOT invent one: encode what you can, and describe the rest in the passive's `notes` and the pair's `notes`.
 

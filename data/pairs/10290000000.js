@@ -1146,6 +1146,7 @@
         "triggers": [
           {
             "on": "afterMove",
+            "requireHit": true,
             "do": [
               {
                 "op": "gauge",

@@ -135,7 +135,7 @@
         "name": "破壞光線・轟天",
         "desc": "【開放條件】我方的寶可夢使出３次招式時【封印條件】無攻擊必定會命中。對手的防禦和特防降低得越多，威力就越大。",
         "group": "buddy",
-        "type": "normal",
+        "type": "dragon",
         "cat": "spec",
         "power": 300,
         "acc": 0,
@@ -427,9 +427,22 @@
         "kind": "passive",
         "name": "對手首次中拍組招式後龍屬性抵抗↓１",
         "effect": {
-          "notes": "此效果尚未模擬。"
+          "triggers": [
+            {
+              "on": "afterSync",
+              "first": true,
+              "do": [
+                {
+                  "op": "rebuff",
+                  "who": "hitTargets",
+                  "type": "dragon",
+                  "n": -1
+                }
+              ]
+            }
+          ]
         },
-        "encoded": false,
+        "encoded": true,
         "desc": "首次使出以對手為對象的拍組招式成功時，會降低對手的龍屬性抵抗１階段。"
       },
       {
@@ -727,8 +740,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterMove",
-              "requireHit": true,
+              "on": "afterTrainer",
               "moveId": 11118,
               "do": [
                 {
@@ -898,8 +910,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterMove",
-              "requireHit": true,
+              "on": "afterTrainer",
               "moveId": 11118,
               "do": [
                 {
@@ -953,8 +964,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterMove",
-              "requireHit": true,
+              "on": "afterTrainer",
               "moveId": 11118,
               "do": [
                 {
@@ -1184,6 +1194,44 @@
         "desc": "上場時，會讓自己變成下次傷害防禦狀態。",
         "notes": "此效果尚未模擬。",
         "key": "arcLucky17049501"
+      },
+      {
+        "id": 12020109,
+        "name": "招式後招式計量槽增加９",
+        "desc": "招式成功時，會幫自己增加１條招式計量槽。",
+        "triggers": [
+          {
+            "on": "afterMove",
+            "requireHit": true,
+            "do": [
+              {
+                "op": "gauge",
+                "n": 1,
+                "chance": 1
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky12020109"
+      },
+      {
+        "id": 17087303,
+        "name": "首次上場時拍組招式增強Ｇ３",
+        "desc": "首次上場時，會提高我方全體拍組的下次拍組招式威力增強３階段。",
+        "triggers": [
+          {
+            "on": "battleStart",
+            "do": [
+              {
+                "op": "upNext",
+                "n": 3,
+                "cat": "sync",
+                "who": "allies"
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky17087303"
       }
     ],
     "notes": [

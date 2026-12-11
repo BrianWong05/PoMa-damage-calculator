@@ -1951,7 +1951,7 @@
         "key": "red96CriticalStrike3",
         "power": [
           {
-            "scope": "move",
+            "scope": "all",
             "value": 0.3,
             "cond": "crit"
           }

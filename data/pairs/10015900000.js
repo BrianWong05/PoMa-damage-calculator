@@ -454,9 +454,9 @@
         "kind": "passive",
         "name": "首次拍組招式後同步招式回復１",
         "effect": {
-          "notes": "此效果尚未模擬。"
+          "restoreFirstBuddy": true
         },
-        "encoded": false,
+        "encoded": true,
         "desc": "首次使出拍組招式時，會幫自己的同步招式的使用次數回復１次。"
       },
       {
@@ -658,9 +658,18 @@
         "kind": "passive",
         "name": "攻擊提升時威力提升３",
         "effect": {
-          "notes": "此效果尚未模擬。"
+          "power": [
+            {
+              "scope": "move",
+              "value": 0.3,
+              "cond": {
+                "k": "selfStatUp",
+                "stat": "atk"
+              }
+            }
+          ]
         },
-        "encoded": false,
+        "encoded": true,
         "desc": "當自己的攻擊提高時，會提高招式的威力。"
       },
       {
@@ -794,7 +803,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterSync",
+              "on": "teamSync",
               "do": [
                 {
                   "op": "upNext",
@@ -914,8 +923,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterMove",
-              "requireHit": true,
+              "on": "afterTrainer",
               "moveId": 19000,
               "do": [
                 {
@@ -1021,8 +1029,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterMove",
-              "requireHit": true,
+              "on": "afterTrainer",
               "moveId": 10159,
               "do": [
                 {
@@ -1141,8 +1148,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterMove",
-              "requireHit": true,
+              "on": "afterTrainer",
               "moveId": 10159,
               "do": [
                 {
@@ -1274,6 +1280,44 @@
           }
         ],
         "key": "arcLucky13010403"
+      },
+      {
+        "id": 12020109,
+        "name": "招式後招式計量槽增加９",
+        "desc": "招式成功時，會幫自己增加１條招式計量槽。",
+        "triggers": [
+          {
+            "on": "afterMove",
+            "requireHit": true,
+            "do": [
+              {
+                "op": "gauge",
+                "n": 1,
+                "chance": 1
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky12020109"
+      },
+      {
+        "id": 17087303,
+        "name": "首次上場時拍組招式增強Ｇ３",
+        "desc": "首次上場時，會提高我方全體拍組的下次拍組招式威力增強３階段。",
+        "triggers": [
+          {
+            "on": "battleStart",
+            "do": [
+              {
+                "op": "upNext",
+                "n": 3,
+                "cat": "sync",
+                "who": "allies"
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky17087303"
       }
     ],
     "notes": [

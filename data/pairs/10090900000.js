@@ -726,8 +726,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterMove",
-              "requireHit": true,
+              "on": "afterTrainer",
               "moveId": 10902,
               "do": [
                 {
@@ -1072,8 +1071,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterMove",
-              "requireHit": true,
+              "on": "afterTrainer",
               "moveId": 19000,
               "do": [
                 {
@@ -1103,8 +1101,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterMove",
-              "requireHit": true,
+              "on": "afterTrainer",
               "moveId": 19000,
               "do": [
                 {
@@ -1171,6 +1168,44 @@
         "desc": "上場時，會讓我方全體拍組變成附帶回復狀態。",
         "notes": "此效果尚未模擬。",
         "key": "arcLucky17063001"
+      },
+      {
+        "id": 12020109,
+        "name": "招式後招式計量槽增加９",
+        "desc": "招式成功時，會幫自己增加１條招式計量槽。",
+        "triggers": [
+          {
+            "on": "afterMove",
+            "requireHit": true,
+            "do": [
+              {
+                "op": "gauge",
+                "n": 1,
+                "chance": 1
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky12020109"
+      },
+      {
+        "id": 17087303,
+        "name": "首次上場時拍組招式增強Ｇ３",
+        "desc": "首次上場時，會提高我方全體拍組的下次拍組招式威力增強３階段。",
+        "triggers": [
+          {
+            "on": "battleStart",
+            "do": [
+              {
+                "op": "upNext",
+                "n": 3,
+                "cat": "sync",
+                "who": "allies"
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky17087303"
       }
     ],
     "megaScale": {

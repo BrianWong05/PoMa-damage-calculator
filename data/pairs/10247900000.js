@@ -232,7 +232,13 @@
       "uses": 0,
       "target": "oppAll",
       "noSpread": true,
-      "alwaysCrit": true
+      "alwaysCrit": true,
+      "onHit": [
+        {
+          "op": "hazard",
+          "type": "fire"
+        }
+      ]
     },
     "passives": [
       {
@@ -275,7 +281,8 @@
         "name": "不辜負狂熱之聲的王者",
         "desc": "拍組招式或拍組極巨化招式的攻擊對象會變成全體。受到此被動技能效果影響的拍組招式或拍組極巨化招式的攻擊，即使對象為複數，威力也不會降低。除了特定情況之外，只要拍組招式或拍組極巨化招式的攻擊命中就必定會擊中要害。",
         "alwaysCritScope": "syncAndMax",
-        "maxTargetsAll": true
+        "maxTargetsAll": true,
+        "maxHitsAllNoSpread": true
       },
       {
         "id": 99020101,
@@ -426,6 +433,10 @@
           "triggers": [
             {
               "on": "afterAttackHit",
+              "if": {
+                "k": "hazard",
+                "type": "fire"
+              },
               "do": [
                 {
                   "op": "upNext",
@@ -600,9 +611,19 @@
         "kind": "passive",
         "name": "拍組招式後變成火傷害場地",
         "effect": {
-          "notes": "此效果尚未模擬。"
+          "triggers": [
+            {
+              "on": "afterSync",
+              "do": [
+                {
+                  "op": "hazard",
+                  "type": "fire"
+                }
+              ]
+            }
+          ]
         },
-        "encoded": false,
+        "encoded": true,
         "desc": "使出拍組招式後，會讓對手場地變成火傷害場地。（火傷害場地：此狀態會讓拍組在每次行動時受到火屬性的傷害。）"
       },
       {
@@ -756,8 +777,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterMove",
-              "requireHit": true,
+              "on": "afterTrainer",
               "moveId": 12479,
               "do": [
                 {
@@ -787,8 +807,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterMove",
-              "requireHit": true,
+              "on": "afterTrainer",
               "moveId": 12479,
               "do": [
                 {
@@ -1165,7 +1184,7 @@
         "effect": {
           "triggers": [
             {
-              "on": "afterMove",
+              "on": "afterMax",
               "requireHit": true,
               "do": [
                 {
@@ -1245,8 +1264,45 @@
         "id": 16019003,
         "name": "特攻↑時拍組極巨化招式威力↑３",
         "desc": "當自己的特攻提高時，會提高拍組極巨化招式的威力。",
-        "notes": "此效果尚未模擬。",
         "key": "arcLucky16019003"
+      },
+      {
+        "id": 12020109,
+        "name": "招式後招式計量槽增加９",
+        "desc": "招式成功時，會幫自己增加１條招式計量槽。",
+        "triggers": [
+          {
+            "on": "afterMove",
+            "requireHit": true,
+            "do": [
+              {
+                "op": "gauge",
+                "n": 1,
+                "chance": 1
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky12020109"
+      },
+      {
+        "id": 17087303,
+        "name": "首次上場時拍組招式增強Ｇ３",
+        "desc": "首次上場時，會提高我方全體拍組的下次拍組招式威力增強３階段。",
+        "triggers": [
+          {
+            "on": "battleStart",
+            "do": [
+              {
+                "op": "upNext",
+                "n": 3,
+                "cat": "sync",
+                "who": "allies"
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky17087303"
       }
     ],
     "notes": [

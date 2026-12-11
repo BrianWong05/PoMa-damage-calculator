@@ -1022,8 +1022,10 @@
         "orbs": 120,
         "moveLevel": 3,
         "kind": "passive",
-        "effect": null,
-        "encoded": false,
+        "effect": {
+          "sureHit": true
+        },
+        "encoded": true,
         "desc": "招式必定會命中。"
       },
       {
@@ -1119,6 +1121,7 @@
           "triggers": [
             {
               "on": "afterMove",
+              "requireHit": true,
               "moveId": 223,
               "do": [
                 {
@@ -1210,6 +1213,7 @@
         "triggers": [
           {
             "on": "afterMove",
+            "requireHit": true,
             "do": [
               {
                 "op": "gauge",

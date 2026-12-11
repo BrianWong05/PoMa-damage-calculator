@@ -466,6 +466,7 @@
           "triggers": [
             {
               "on": "afterMove",
+              "firstMoveUse": true,
               "requireHit": true,
               "moveId": 6208,
               "do": [
@@ -662,6 +663,10 @@
             {
               "on": "afterAttackHit",
               "moveId": 6207,
+              "if": {
+                "k": "enemyCount",
+                "n": 1
+              },
               "do": [
                 {
                   "op": "upNext",
@@ -847,9 +852,23 @@
         "kind": "passive",
         "name": "首次拍組招式後場地變成卡洛斯鬥陣（特殊）",
         "effect": {
-          "notes": "此效果尚未模擬。"
+          "triggers": [
+            {
+              "on": "afterSync",
+              "first": true,
+              "do": [
+                {
+                  "op": "circle",
+                  "key": "kalos_spec",
+                  "name": "卡洛斯鬥陣（特殊）",
+                  "cat": "spec",
+                  "tag": "卡洛斯"
+                }
+              ]
+            }
+          ]
         },
-        "encoded": false,
+        "encoded": true,
         "desc": "首次使出拍組招式時，會讓我方場地變成卡洛斯鬥陣（特殊）。"
       },
       {
@@ -863,9 +882,15 @@
         "kind": "passive",
         "name": "卡洛斯鬥陣（特殊）時間延長５",
         "effect": {
-          "notes": "此效果尚未模擬。"
+          "extends": [
+            {
+              "field": "circle",
+              "key": "kalos_spec",
+              "sec": 50
+            }
+          ]
         },
-        "encoded": false,
+        "encoded": true,
         "desc": "我方場地變成卡洛斯鬥陣（特殊）的瞬間在場上時，會延長卡洛斯鬥陣（特殊）的持續時間。"
       },
       {
@@ -1266,6 +1291,44 @@
           }
         ],
         "key": "arcLucky16016404"
+      },
+      {
+        "id": 12020109,
+        "name": "招式後招式計量槽增加９",
+        "desc": "招式成功時，會幫自己增加１條招式計量槽。",
+        "triggers": [
+          {
+            "on": "afterMove",
+            "requireHit": true,
+            "do": [
+              {
+                "op": "gauge",
+                "n": 1,
+                "chance": 1
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky12020109"
+      },
+      {
+        "id": 17087303,
+        "name": "首次上場時拍組招式增強Ｇ３",
+        "desc": "首次上場時，會提高我方全體拍組的下次拍組招式威力增強３階段。",
+        "triggers": [
+          {
+            "on": "battleStart",
+            "do": [
+              {
+                "op": "upNext",
+                "n": 3,
+                "cat": "sync",
+                "who": "allies"
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky17087303"
       }
     ],
     "megaScale": {

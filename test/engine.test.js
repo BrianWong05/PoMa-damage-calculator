@@ -607,7 +607,7 @@ t('赤紅（１９９６）：同步招式換招、全體命中、電氣場地�
   assert.strictEqual(act(6180).hits.length, 0);
 });
 
-function arcBattle(id) {
+function rosterBattle(id) {
   const pair = require(`../data/pairs/${id}.js`);
   return battle(pair, {
     team: [{ pairId: pair.id, level: 150, moveLevel: 5 }, null, null],
@@ -617,7 +617,7 @@ function arcBattle(id) {
 }
 
 t('阿爾青綠：超級進化前後只顯示該形態的空氣斬，訓練家招式可回復同步招式次數', () => {
-  const st = arcBattle('10021910000');
+  const st = rosterBattle('10021910000');
   const ids = () => E.availableActions(st, 0).map(a => a.move.id);
   const act = (moveId) => E.act(st, { slot: 0, kind: 'move', moveId, target: 'center' });
   assert(ids().includes(403));
@@ -635,7 +635,7 @@ t('阿爾青綠：超級進化前後只顯示該形態的空氣斬，訓練家�
 });
 
 t('阿爾哈烏：開場降電抗，拍後消耗電氣場地次數並回復同步招式', () => {
-  const st = arcBattle('10098900000');
+  const st = rosterBattle('10098900000');
   const u = st.units[0];
   const acts = () => E.availableActions(st, 0);
   assert.strictEqual(st.enemies.center.rebuff.electric, -1);
@@ -654,7 +654,7 @@ t('阿爾哈烏：開場降電抗，拍後消耗電氣場地次數並回復同�
 });
 
 t('阿爾竹蘭：沙暴開放同步招式並觸發大地領域', () => {
-  const st = arcBattle('10091900000');
+  const st = rosterBattle('10091900000');
   const buddy = () => E.availableActions(st, 0).find(a => a.move.id === 6076);
   assert(!buddy().ok);
   E.act(st, { slot: 0, kind: 'move', moveId: 201 });
@@ -664,7 +664,7 @@ t('阿爾竹蘭：沙暴開放同步招式並觸發大地領域', () => {
 });
 
 t('阿爾也慈：開場劇毒使同步招式可用，首次命中附加雙爆擊並設定劇毒領域', () => {
-  const st = arcBattle('10295900000');
+  const st = rosterBattle('10295900000');
   const center = st.enemies.center;
   assert(center.status.toxic);
   assert(E.availableActions(st, 0).find(a => a.move.id === 6206).ok);
@@ -674,6 +674,320 @@ t('阿爾也慈：開場劇毒使同步招式可用，首次命中附加雙爆�
   assert.strictEqual(st.field.zone.type, 'poison');
   assert.strictEqual(st.units[0].upNext.phys, 2);
   assert.strictEqual(st.units[0].upNext.spec, 2);
+});
+
+t('EX 大師鬥也：同步招式需要隊伍先拍，有特殊增強時可跳過等待', () => {
+  const st = rosterBattle('10020900000');
+  const move = moveId => E.act(st, { slot: 0, kind: 'move', moveId, target: 'center' });
+  const buddy = () => E.availableActions(st, 0).find(a => a.move.id === 6162);
+  assert(!buddy().ok);
+  st.syncCd = 0;
+  E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  assert(buddy().ok);
+  const start = move(6162);
+  assert.strictEqual(start.hits.length, 0);
+  assert(start.t1 > start.t0);
+  assert(!E.availableActions(st, 0).find(a => a.move.id === 58).ok);
+  assert(move(6162).hits.length);
+  assert.strictEqual(st.units[0].chargingMove, null);
+  st.syncCd = 0;
+  E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  st.units[0].upNext.spec = 3;
+  assert(move(6162).hits.length);
+  assert.strictEqual(st.units[0].chargingMove, null);
+});
+
+t('EX 大師小青：拍後變成星晶形態，同步招式變為全體並改降星晶抵抗', () => {
+  const st = rosterBattle('10287400000');
+  const u = st.units[0];
+  const move = moveId => E.act(st, { slot: 0, kind: 'move', moveId, target: 'center' });
+  move(906);
+  assert(!u.tera);
+  const before = move(6184);
+  assert.strictEqual(before.hits.length, 1);
+  assert.strictEqual(st.enemies.center.rebuff.normal, -3);
+  st.syncCd = 0;
+  E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  assert(u.tera);
+  assert.strictEqual(st.field.zone.type, 'normal');
+  const after = move(6184);
+  assert.strictEqual(after.move.type, 'stellar');
+  assert(after.hits.length > 1);
+  assert.strictEqual(st.enemies.center.rebuff.stellar, -3);
+  assert.strictEqual(st.enemies.center.rebuff.normal, -3);
+});
+
+t('EX 大師小春：首次拍組招式後開放太晶爆發，並消耗青草場地次數觸發減拍', () => {
+  const st = rosterBattle('10286400000');
+  const u = st.units[0];
+  const teraMove = () => E.availableActions(st, 0).find(a => a.move.id === 4051);
+  assert(!teraMove().ok);
+  st.syncCd = 0;
+  E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  assert(teraMove().ok);
+  assert.strictEqual(st.field.terrain.type, 'grass');
+  assert.strictEqual(u.uses[580], 1);
+  assert.strictEqual(st.syncCd, st.cfg.syncCdStart - 3);
+});
+
+t('EX 大師小光：木子果用於提高拍組招式威力，自己拍後才開放同步招式', () => {
+  const st = rosterBattle('10116900000');
+  const u = st.units[0];
+  const buddy = () => E.availableActions(st, 0).find(a => a.move.id === 6222);
+  const damage = () => E.calcDamage(st, u, u.sync, 'center', { forceCrit: true }).avg;
+  const withBerry = damage();
+  u.uses[18501] = 3;
+  assert(withBerry > damage());
+  u.uses[18501] = 0;
+  assert(!buddy().ok);
+  st.syncCd = 0;
+  E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  assert.strictEqual(u.uses[18501], 1);
+  assert(buddy().ok);
+});
+
+t('杜若：開場龍太晶化並設帕底亞鬥陣，太晶爆發・蒼玉消耗分析次數回復同步招式', () => {
+  const st = rosterBattle('10360000000');
+  const u = st.units[0];
+  const act = moveId => E.act(st, { slot: 0, kind: 'move', moveId, target: 'center' });
+  assert(u.tera);
+  assert(st.field.circles.paldea_spec);
+  act(86);
+  act(6191);
+  assert.strictEqual(u.uses[6191], 1);
+  act(4052);
+  assert.strictEqual(u.uses[8225], 1);
+  assert.strictEqual(u.uses[6191], 0);
+});
+
+t('山葵：碎土之直衝鑽首次命中，下次物理增強提高為消耗量的兩倍', () => {
+  const st = rosterBattle('10315000000');
+  const u = st.units[0];
+  assert.strictEqual(u.upNext.phys, 2);
+  E.act(st, { slot: 0, kind: 'move', moveId: 6204, target: 'center' });
+  assert.strictEqual(u.upNext.phys, 4);
+});
+
+t('美月（冠軍）：單體招式改打全體且威力不分攤，拍組招式命中三隻後下次不耗計量槽', () => {
+  const st = rosterBattle('10123900000');
+  const u = st.units[0];
+  const move = u.moves.find(m => m.id === 666);
+  const single = E.calcDamage(st, u, move, 'center', { nTargets: 1 }).avg;
+  const r = E.act(st, { slot: 0, kind: 'move', moveId: 666, target: 'center' });
+  assert.strictEqual(r.hits.length, 3);
+  assert.strictEqual(r.hits.find(h => h.pos === 'center').d.avg, single);
+  st.syncCd = 0;
+  assert.strictEqual(E.act(st, { slot: 0, kind: 'sync', target: 'center' }).hits.length, 3);
+  assert(u.freeNext);
+});
+
+t('沙儷：隱形岩開放同步招式，岩石傷害場地時攻擊後下次不耗計量槽', () => {
+  const st = rosterBattle('10338000000');
+  const u = st.units[0];
+  const buddy = () => E.availableActions(st, 0).find(a => a.move.id === 6152);
+  assert(!buddy().ok);
+  E.act(st, { slot: 0, kind: 'move', moveId: 446, target: 'center' });
+  assert(buddy().ok);
+  assert.strictEqual(u.stages.atk, 6);
+  E.act(st, { slot: 0, kind: 'move', moveId: 457, target: 'center' });
+  assert(u.freeNext);
+});
+
+t('亞莎（工作服）：太晶爆發・赤銅氣魄未提升時前兩次威力 10 倍，第三次起下次不耗計量槽', () => {
+  const st = rosterBattle('10029400000');
+  const u = st.units[0];
+  st.syncBuff = 0;
+  const move = u.teraMove || u.moves.find(m => m.id === 4055);
+  const dmg = casts => { u.casts = { 4055: casts }; return E.calcDamage(st, u, move, 'center', { forceCrit: false }).avg; };
+  const boosted = dmg(1), plain = dmg(2);
+  assert(boosted / plain > 9.5 && boosted / plain < 10.5);
+  u.casts = {};
+  for (let i = 0; i < 2; i++) E.act(st, { slot: 0, kind: 'move', moveId: 4055, target: 'center' });
+  assert(!u.freeNext);
+  E.act(st, { slot: 0, kind: 'move', moveId: 4055, target: 'center' });
+  assert(u.freeNext);
+});
+
+t('小銀（冠軍）：寶可夢招式計量槽消耗少一格', () => {
+  const st = rosterBattle('10133900000');
+  assert.strictEqual(E.availableActions(st, 0).find(a => a.move.id === 444).cost, 2);
+});
+
+t('小悠（冠軍）：原始回歸開場 EX 晴天，斷崖之劍・紅在 EX 晴天降防並下次不耗計量槽', () => {
+  const st = rosterBattle('10019900000');
+  const u = st.units[0];
+  assert.strictEqual(st.field.weather.key, 'sunny');
+  assert(st.field.weather.ex);
+  assert.strictEqual(u.stages.atk, 6);
+  st.syncCd = 0;
+  st.enemies.center.defDropImmune = false;   // 布洛克道館的對手本來不會降防禦
+  E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  E.act(st, { slot: 0, kind: 'move', moveId: 6109, target: 'center' });
+  assert.strictEqual(st.enemies.center.stages.def, -3);
+  assert(u.freeNext);
+});
+
+t('小春（輕便和服）：訓練家招式的石盤「招式後」效果在 afterTrainer 觸發', () => {
+  const pair = require('../data/pairs/10286800000.js');
+  const st = battle(pair, {
+    team: [{ pairId: pair.id, level: 150, moveLevel: 5, grid: [1028680011] }, null, null],
+    pairs: { [pair.id]: pair },
+    config: { enemyMode: 'actions', enemyEvery: Infinity, foeActs: false, gaugeStart: 6 },
+  });
+  const u = st.units[0];
+  const before = u.stages.spe || 0;
+  E.act(st, { slot: 0, kind: 'trainer', moveId: 12868, target: 'center' });
+  assert.strictEqual(u.stages.spe, Math.min(6, before + 6));
+  assert(before < 6);
+});
+
+function gridBattle(id, cells) {
+  const pair = require(`../data/pairs/${id}.js`);
+  return battle(pair, {
+    team: [{ pairId: pair.id, level: 150, moveLevel: 5, grid: cells }, null, null],
+    pairs: { [pair.id]: pair },
+    config: { enemyMode: 'actions', enemyEvery: Infinity, foeActs: false, gaugeStart: 6 },
+  });
+}
+
+t('赤紅（2025週年慶）：訓練家招式的石盤「招式後賦予特殊增強(２)」會發動', () => {
+  const plain = gridBattle('10000400000', []), st = gridBattle('10000400000', [1000040027]);
+  for (const b of [plain, st]) E.act(b, { slot: 0, kind: 'trainer', moveId: 10004, target: 'center' });
+  assert.strictEqual((st.units[0].upNext.spec || 0) - (plain.units[0].upNext.spec || 0), 2);
+});
+
+t('變化招式的效果會套用：美極套裝卡魯穆的鬼火讓對手灼傷', () => {
+  const st = gridBattle('10003100000', []);
+  E.act(st, { slot: 0, kind: 'move', moveId: 261, target: 'center' });
+  assert(st.enemies.center.status.burn);
+});
+
+t('阿爾套裝竹蘭：變化招式（沙暴）的石盤「招式後賦予物理增強(１)」會發動', () => {
+  const plain = gridBattle('10091900000', []), st = gridBattle('10091900000', [1009100149]);
+  for (const b of [plain, st]) E.act(b, { slot: 0, kind: 'move', moveId: 201, target: 'center' });
+  assert.strictEqual((st.units[0].upNext.phys || 0) - (plain.units[0].upNext.phys || 0), 1);
+});
+
+t('阿爾套裝也慈：「首次招式成功時計數加速３」只在第一次發動', () => {
+  const st = gridBattle('10295900000', [1029590009]);
+  const u = st.units[0];
+  u.open[6206] = true;
+  const cd = [st.syncCd];
+  for (let i = 0; i < 2; i++) { st.gauge = 6; E.act(st, { slot: 0, kind: 'move', moveId: 6206, target: 'center' }); cd.push(st.syncCd); }
+  assert.strictEqual(cd[0] - cd[1], 4);   // 行動 1 ＋ 加速 3
+  assert.strictEqual(cd[1] - cd[2], 1);
+});
+
+t('小銀（冠軍）：石盤「登場時場地變成城都鬥陣（物理）」開場就設好鬥陣', () => {
+  assert(!gridBattle('10133900000', []).field.circles.johto_phys);
+  assert(gridBattle('10133900000', [1800103046]).field.circles.johto_phys);
+});
+
+t('共熙：石盤「鬥陣時寶可夢／拍組招式↑Ｇ２」也會提高寶可夢招式', () => {
+  const dmg = cells => {
+    const st = gridBattle('10368000000', cells), u = st.units[0];
+    E.act(st, { slot: 0, kind: 'move', moveId: 8215, target: 'center' });
+    return E.calcDamage(st, u, u.moves.find(m => m.id === 6250), 'center', { forceCrit: false }).avg;
+  };
+  assert(dmg([1036800011]) > dmg([]));
+});
+
+t('山葵：「來玩捉迷藏吧！」用完最後一次同步招式當下不發動，之後的其他招式才發動', () => {
+  const st = gridBattle('10315000000', []), u = st.units[0];
+  for (let i = 0; i < 2; i++) { st.gauge = 6; u.freeNext = false; u.upNext.phys = Math.max(1, u.upNext.phys || 0); E.act(st, { slot: 0, kind: 'move', moveId: 6204, target: 'center' }); }
+  assert(!u.freeNext);
+  st.gauge = 6;
+  E.act(st, { slot: 0, kind: 'move', moveId: 89, target: 'center' });
+  assert(u.freeNext);
+});
+
+t('亞莎（工作服）：石盤「氣魄為０時招式後賦予特殊增強(２)」氣魄提高後不發動', () => {
+  const after = buff => {
+    const st = gridBattle('10029400000', [1002940034]), u = st.units[0];
+    st.syncBuff = buff; u.upNext.spec = 0;
+    E.act(st, { slot: 0, kind: 'move', moveId: 83, target: 'center' });
+    return u.upNext.spec || 0;
+  };
+  assert.strictEqual(after(0), 2);
+  assert.strictEqual(after(2), 0);
+});
+
+t('青綠（冠軍）：石盤「拍組招式後賦予至多一次特殊增強(１)Ｇ」整場只發動一次', () => {
+  const st = gridBattle('10021900001', [1002190144]);
+  let fired = 0;
+  for (let i = 0; i < 2; i++) {
+    st.syncCd = 0; st.events.length = 0;
+    E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+    fired += st.events.filter(e => e.includes('至多一次特殊增強')).length;
+  }
+  assert.strictEqual(fired, 1);
+});
+
+t('沙儷：石盤「首次上場時攻擊特攻↓Ｇ２」開場就降低對手全體的攻擊和特攻', () => {
+  const st = gridBattle('10338000000', [1033800019]);
+  for (const e of Object.values(st.enemies)) { assert.strictEqual(e.stages.atk, -2); assert.strictEqual(e.stages.spa, -2); }
+});
+
+t('失誤的變化招式不算「首次成功」：之後成功時「首次招式成功時」的效果仍會發動', () => {
+  const mv = { id: 9, name: '測試變化招式', group: 'move', type: 'normal', cat: 'status', power: 0, acc: 90, gauge: 0, target: 'opp1' };
+  const st = battle(testPair(mv, { passives: [{ name: '首次', triggers: [{ on: 'afterMove', requireHit: true, firstMoveUse: true, moveId: 9, do: [{ op: 'syncCd', n: -2 }] }] }] }));
+  const cd = [st.syncCd];
+  for (const miss of [true, false, false]) { E.act(st, { slot: 0, kind: 'move', moveId: 9, target: 'center', miss }); cd.push(st.syncCd); }
+  assert.deepStrictEqual([cd[0] - cd[1], cd[1] - cd[2], cd[2] - cd[3]], [1, 3, 1]);
+});
+
+t('阿爾套裝丹帝：超極巨招式設下火傷害場地後，「對手火傷害場地時攻擊時賦予特殊增強(１)」才發動', () => {
+  const st = gridBattle('10247900000', [1024790008]), u = st.units[0];
+  const gain = () => { const b = u.upNext.spec || 0; st.gauge = 6; E.act(st, { slot: 0, kind: 'move', moveId: 517, target: 'center' }); return (u.upNext.spec || 0) - b; };
+  assert.strictEqual(gain(), 0);
+  st.field.hazard = 'fire';
+  assert.strictEqual(gain(), 1);
+});
+
+t('「我方隊伍使出拍組招式後」的石盤在隊友使出拍組招式後也發動（阿爾套裝小霞）', () => {
+  const pair = require('../data/pairs/10110900000.js'), ally = testPair({ id: 2, name: 'x', group: 'move', type: 'normal', cat: 'phys', power: 10, acc: 100, gauge: 0, target: 'opp1' });
+  const boost = cells => {
+    const st = battle(pair, { team: [{ pairId: pair.id, level: 150, moveLevel: 5, grid: cells }, { pairId: 'test', level: 1, moveLevel: 1 }, null], pairs: { [pair.id]: pair, test: ally }, config: { foeActs: false } });
+    st.syncCd = 0;
+    E.act(st, { slot: 1, kind: 'sync', target: 'center' });
+    return st.units[0].upNext.spec || 0;
+  };
+  assert.strictEqual(boost([1011090048]) - boost([]), 2);
+});
+
+t('阿響（冠軍）：雷轟之瘋狂伏特的減拍和增強只套用一次', () => {
+  const st = gridBattle('10112910000', []), u = st.units[0];
+  u.open[6200] = true;
+  const cd = st.syncCd, phys = u.upNext.phys || 0;
+  E.act(st, { slot: 0, kind: 'move', moveId: 6200, target: 'center' });
+  assert.strictEqual(cd - st.syncCd, 2);   // 行動 1 ＋ 招式效果 1
+  assert.strictEqual((u.upNext.phys || 0) - phys, 2);
+  assert.strictEqual(st.field.terrain.type, 'electric');
+});
+
+t('小優（2025週年慶）：太晶化後的被動讓攻擊成功後下次不耗計量槽', () => {
+  const st = gridBattle('10243410000', []), u = st.units[0];
+  const atk = u.moves.find(m => m.cat !== 'status' && m.group === 'move');
+  E.act(st, { slot: 0, kind: 'move', moveId: atk.id, target: 'center' });
+  assert(u.freeNext);
+  assert.strictEqual(u.stages.def, 2);
+});
+
+t('美極套裝烏栗：自己設下帕底亞鬥陣（特殊）時提高的是拍組招式增強', () => {
+  const u = gridBattle('10357100000', []).units[0];
+  assert.strictEqual(u.upNext.sync, 2);
+  assert(!u.upNext.spec);
+});
+
+t('綁在招式上的「首次使出招式攻擊成功時」石盤：先用別的招式也不會失效（小光（冠軍））', () => {
+  const pair = require('../data/pairs/10116900000.js');
+  const st = gridBattle('10116900000', [1011690046]), u = st.units[0];
+  const other = pair.moves.find(m => m.cat !== 'status' && m.group !== 'trainer' && m.id !== 6222);
+  u.open[other.id] = true; u.open[6222] = true;
+  E.act(st, { slot: 0, kind: 'move', moveId: other.id, target: 'center' });
+  st.field.zone = null; st.gauge = 6;
+  E.act(st, { slot: 0, kind: 'move', moveId: 6222, target: 'center' });
+  assert.strictEqual(st.field.zone.type, 'dragon');
 });
 
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);

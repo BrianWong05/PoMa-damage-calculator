@@ -486,9 +486,25 @@
         "kind": "passive",
         "name": "自身引發電氣場地時物理增強１",
         "effect": {
-          "notes": "此效果尚未模擬。"
+          "triggers": [
+            {
+              "on": "selfSetTerrain",
+              "if": {
+                "k": "setField",
+                "key": "electric"
+              },
+              "do": [
+                {
+                  "op": "upNext",
+                  "n": 1,
+                  "cat": "phys",
+                  "who": "self"
+                }
+              ]
+            }
+          ]
         },
-        "encoded": false,
+        "encoded": true,
         "desc": "當自己使場地變成電氣場地時，會提高自己的下次物理招式威力增強１階段。"
       },
       {
@@ -503,9 +519,21 @@
         "kind": "passive",
         "name": "電氣場地：首次次數為０時招式次數回復１",
         "effect": {
-          "notes": "此效果尚未模擬。"
+          "triggers": [
+            {
+              "on": "firstDepleteMove",
+              "moveId": 604,
+              "do": [
+                {
+                  "op": "restoreUse",
+                  "moveId": 604,
+                  "n": 1
+                }
+              ]
+            }
+          ]
         },
-        "encoded": false,
+        "encoded": true,
         "desc": "當招式的使用次數首次變成０時，會幫該招式的使用次數回復１次。"
       },
       {
@@ -1198,7 +1226,8 @@
               "cond": {
                 "k": "targetStatusKind",
                 "kind": "paralysis"
-              }
+              },
+              "moveId": 6242
             }
           ]
         },
@@ -1248,6 +1277,44 @@
           }
         ],
         "key": "arcLucky16011004"
+      },
+      {
+        "id": 12020109,
+        "name": "招式後招式計量槽增加９",
+        "desc": "招式成功時，會幫自己增加１條招式計量槽。",
+        "triggers": [
+          {
+            "on": "afterMove",
+            "requireHit": true,
+            "do": [
+              {
+                "op": "gauge",
+                "n": 1,
+                "chance": 1
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky12020109"
+      },
+      {
+        "id": 17087303,
+        "name": "首次上場時拍組招式增強Ｇ３",
+        "desc": "首次上場時，會提高我方全體拍組的下次拍組招式威力增強３階段。",
+        "triggers": [
+          {
+            "on": "battleStart",
+            "do": [
+              {
+                "op": "upNext",
+                "n": 3,
+                "cat": "sync",
+                "who": "allies"
+              }
+            ]
+          }
+        ],
+        "key": "arcLucky17087303"
       }
     ],
     "notes": [

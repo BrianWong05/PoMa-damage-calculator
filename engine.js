@@ -13,7 +13,7 @@
 
   // ───────────────────────── 常數 ─────────────────────────
   const TYPE_KEYS = [null, 'normal', 'fire', 'water', 'electric', 'grass', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy'];
-  const TYPE_ZH = { normal: '一般', fire: '火', water: '水', electric: '電', grass: '草', ice: '冰', fighting: '格鬥', poison: '毒', ground: '地面', flying: '飛行', psychic: '超能力', bug: '蟲', rock: '岩石', ghost: '幽靈', dragon: '龍', dark: '惡', steel: '鋼', fairy: '妖精' };
+  const TYPE_ZH = { normal: '一般', fire: '火', water: '水', electric: '電', grass: '草', ice: '冰', fighting: '格鬥', poison: '毒', ground: '地面', flying: '飛行', psychic: '超能力', bug: '蟲', rock: '岩石', ghost: '幽靈', dragon: '龍', dark: '惡', steel: '鋼', fairy: '妖精', stellar: '星晶' };
   const STAGE_MULT = [0.55, 0.58, 0.62, 0.66, 0.71, 0.80, 1, 1.25, 1.40, 1.50, 1.60, 1.70, 1.80];
   const SPEED_MULT = [0.38, 0.41, 0.45, 0.50, 0.55, 0.66, 1, 1.5, 1.8, 2.0, 2.2, 2.4, 2.6];
   const ROLLS = [0.90, 0.91, 0.92, 0.93, 0.94, 0.95, 0.96, 0.97, 0.98, 0.99, 1.00];
@@ -251,7 +251,7 @@
       upNext: { phys: 0, spec: 0, sync: 0 },
       critNext: false, seNext: false, freeNext: false,
       mega: false, maxUsed: false, uses: {}, depleted: new Set(), open: {}, firstSyncDone: false, firstAttackHitDone: false, firstHitDone: {},
-      status: {}, cureUsed: {},
+      status: {}, cureUsed: {}, resistance: {},
       immune: new Set(passives.flatMap(p => p.immune || [])),
       statImmune: new Set(passives.flatMap(p => p.statImmune || [])),
       cureFirst: new Set(passives.map(p => p.cureFirst).filter(Boolean)),
@@ -307,7 +307,7 @@
       foeSyncCd: cfg.foeSyncCd,
       foeSyncPending: 0,
       foeActs: [],
-      field: { circles: {}, zone: null, weather: null, terrain: null, oppPhysDR: false, oppSpecDR: false },
+      field: { circles: {}, zone: null, weather: null, terrain: null, hazard: null, oppPhysDR: false, oppSpecDR: false },
       units: [],
       enemies,
       log: [],
@@ -402,6 +402,7 @@
     if (who === 'self') return [actor];
     if (who === 'allies') return state.units.filter(Boolean);
     if (who === 'otherAllies') return state.units.filter(u => u && u !== actor);
+    if (who === 'actingAlly') return ctx.actor ? [ctx.actor] : [];
     if (who === 'allyTarget') return ctx.allyTarget != null && state.units[ctx.allyTarget] ? [state.units[ctx.allyTarget]] : [actor];
     return [];
   }
@@ -434,10 +435,10 @@
   function effN(state, ef, actor, ctx) {
     if (ef.scale) {
       const values = {
-        ...actor.stages, syncBoost: actor.upNext.sync,
-        hitTargets: ctx.hitTargets?.length || 0, spentGauge: ctx.spentGauge ?? 0,
+        ...actor.stages, syncBoost: actor.upNext.sync, syncBuff: state.syncBuff,
+        hitTargets: ctx.hitTargets?.length || 0, spentGauge: ctx.spentGauge ?? 0, spentBoost: ctx.spentBoost ?? 0,
       };
-      return (ef.sign || 1) * clamp((values[ef.scale] || 0) + (ef.offset || 0), 0, ef.cap);
+      return (ef.sign || 1) * (ef.mul || 1) * clamp((values[ef.scale] || 0) + (ef.offset || 0), 0, ef.cap);
     }
     let n = ef.n || 0;
     if (ef.perTag) {
@@ -496,7 +497,7 @@
       switch (ef.op) {
         case 'stat': {
           const n = effN(state, ef, actor, ctx);
-          if (['self', 'allies', 'otherAllies', 'allyTarget'].includes(ef.who)) {
+          if (['self', 'allies', 'otherAllies', 'allyTarget', 'actingAlly'].includes(ef.who)) {
             for (const u of unitsFor(state, actor, ef.who, ctx)) {
               u.stages[ef.stat] = clamp(u.stages[ef.stat] + n, ef.stat === 'crit' ? 0 : -6, ef.stat === 'crit' ? 3 : 6);
               if (u.stages[ef.stat] > 0) {
@@ -544,7 +545,12 @@
           note(state, `${src}拍組倒數 ${before}→${state.syncCd}`);
           break;
         }
-        case 'gauge': state.gauge = Math.min(state.gaugeMax, state.gauge + ef.n); note(state, `${src}計量槽+${ef.n}`); break;
+        case 'gauge': {
+          const n = effN(state, ef, actor, ctx);
+          state.gauge = Math.min(state.gaugeMax, state.gauge + n);
+          note(state, `${src}計量槽+${n}`);
+          break;
+        }
         case 'gaugeAccelField': {
           state.field.gaugeAccel = { until: state.t + state.cfg.fieldSec + fieldExt(state, 'gaugeAccel', 'gaugeAccel') };
           note(state, `${src}我方場地變成招式計量槽加速狀態（×1.5）`);
@@ -557,7 +563,9 @@
           // 不同的鬥陣可以同時存在、倍率相乘；同一種鬥陣重新設定時重新計時
           state.field.circles[ef.key] = { key: ef.key, name: ef.name, cat: ef.cat, tag: ef.tag, level, by: actor.idx, until: state.t + state.cfg.fieldSec + ext };
           note(state, `${src}${ef.name}（${ef.tag} ${level} 對，${state.cfg.fieldSec + ext} 秒）`);
-          fire(state, actor, 'selfSetCircle', { ...ctx, fieldKey: ef.key, notFirst: false });
+          const fieldCtx = { ...ctx, actor, fieldKey: ef.key, notFirst: false };
+          fire(state, actor, 'selfSetCircle', fieldCtx);
+          fireAll(state, 'teamSetCircle', fieldCtx);
           break;
         }
         case 'zone': setZone(state, actor, ef.type, !!ef.ex, src); break;
@@ -566,14 +574,22 @@
           const message = setWeatherOrTerrain(state, 'terrain', { type: ef.type, ex: !!ef.ex, until });
           note(state, src + (message || `${TYPE_ZH[ef.type]}場地`));
           fx('field');
-          if (state.field.terrain?.type === ef.type) fire(state, actor, 'selfSetTerrain', { ...ctx, fieldKey: ef.type });
+          if (state.field.terrain?.type === ef.type) {
+            const fieldCtx = { ...ctx, actor, fieldKey: ef.type };
+            fire(state, actor, 'selfSetTerrain', fieldCtx);
+            fireAll(state, 'teamSetTerrain', fieldCtx);
+          }
           break;
         }
         case 'weather': {
           if (state.field.weather && state.field.weather.permanent && state.field.weather.byEnemy) note(state, `${src}蓋掉對手的永久晴天（推測可行，改成一般持續時間）`);
           const message = setWeatherOrTerrain(state, 'weather', { key: ef.key, ex: !!ef.ex, until: state.t + state.cfg.fieldSec + fieldExt(state, 'weather', ef.key) });
           if (message) note(state, src + message);
-          if (state.field.weather?.key === ef.key) fire(state, actor, 'selfSetWeather', { ...ctx, fieldKey: ef.key });
+          if (state.field.weather?.key === ef.key) {
+            const fieldCtx = { ...ctx, actor, fieldKey: ef.key };
+            fire(state, actor, 'selfSetWeather', fieldCtx);
+            fireAll(state, 'teamSetWeather', fieldCtx);
+          }
           break;
         }
         case 'break': {
@@ -607,6 +623,22 @@
         }
         case 'clearPositiveStat': actor.stages[ef.stat] = Math.min(actor.stages[ef.stat], 0); break;
         case 'clearSyncBoost': actor.upNext.sync = 0; break;
+        case 'clearBoost': actor.upNext[ef.cat] = 0; break;
+        case 'clearField': for (const key of ef.fields) state.field[key] = null; break;
+        // 對手場地的傷害場地（隱形岩等）：只記種類，持續傷害和持續時間不模擬
+        case 'hazard': state.field.hazard = ef.type; note(state, `${src}對手場地變成${TYPE_ZH[ef.type]}傷害場地`); fx('field'); break;
+        case 'resistance': {
+          actor.resistance[ef.type] = clamp((actor.resistance[ef.type] || 0) + ef.n, -3, 3);
+          note(state, `${src}${actor.name}${TYPE_ZH[ef.type]}屬性抵抗 ${actor.resistance[ef.type]}`);
+          break;
+        }
+        case 'tera': {
+          if (actor.tera) break;
+          actor.tera = true;
+          note(state, `${src}${actor.name}拍組太晶化`);
+          fire(state, actor, 'onTera', { ...ctx, actor });
+          break;
+        }
         case 'spendUse': {
           const move = actor.moves.find(m => m.id === ef.moveId);
           if (!move?.uses || (actor.uses[move.id] || 0) >= move.uses) break;
@@ -645,6 +677,21 @@
     switch (c.k) {
       case 'superEffective': return !!ctx.superEffective;
       case 'crit': return !!ctx.crit;
+      case 'tera': return !!unit.tera;
+      case 'anyTerrain': return !!state.field.terrain;
+      case 'ownSyncUsed': return !!unit.firstSyncDone;
+      case 'specialBoost': return unit.upNext.spec > 0;
+      case 'physBoost': return unit.upNext.phys > 0;
+      case 'anyField': return !!(state.field.weather || state.field.terrain || state.field.zone);
+      case 'and': return (c.of || []).every(x => checkCond(state, unit, x, ctx));
+      // 這個招式之前用過幾次（不含這一次）：min 預設 1；只給 max 時下限是 0
+      case 'cast': { const n = (unit.casts && unit.casts[c.moveId]) || 0; return n >= (c.min ?? (c.max != null ? 0 : 1)) && (c.max == null || n <= c.max); }
+      case 'enemyCount': return Object.values(state.enemies).filter(e => !e.ko).length === c.n;
+      case 'hitCount': return (ctx.hitTargets || []).length === c.n;
+      case 'hazard': return !!state.field.hazard && (!c.type || state.field.hazard === c.type);
+      case 'hasSyncBuff': return state.syncBuff > 0;
+      case 'targetInterference': return tgt && liveStatus(tgt, state.t).some(k => INTERFERENCE.includes(k));
+      case 'hasUse': return unit.moves.some(m => m.id === c.moveId && m.uses > (unit.uses[m.id] || 0));
       case 'anyCircle': return Object.keys(state.field.circles).length > 0;
       case 'circle': return !!state.field.circles[c.key];
       case 'terrain': return state.field.terrain?.type === c.type;
@@ -673,7 +720,7 @@
       case 'zone': return state.field.zone && (!c.type || state.field.zone.type === c.type);
       case 'sunny': return !!state.field.weather && state.field.weather.key === 'sunny';
       case 'rain': return !!state.field.weather && state.field.weather.key === 'rain';
-      case 'weather': return !!state.field.weather && (!c.key || state.field.weather.key === c.key);
+      case 'weather': return !!state.field.weather && (!c.key || state.field.weather.key === c.key) && (!c.ex || !!state.field.weather.ex);
       default: return false;
     }
   }
@@ -696,6 +743,10 @@
     }
   }
 
+  function moveInForm(unit, move) {
+    return unit.tera && move?.teraOverride ? { ...move, ...move.teraOverride, teraOverride: null } : move;
+  }
+
   /** 計算一次攻擊對一個目標的傷害（不改變 state） */
   function calcDamage(state, unit, move, targetPos, opts) {
     opts = opts || {};
@@ -707,7 +758,9 @@
     const br = { lines: [], zero: null };
     const L = (label, value) => br.lines.push([label, value]);
     if (!e || e.ko) return { zero: '目標已被打倒', min: 0, max: 0, avg: 0, lines: [] };
+    move = moveInForm(unit, move);
     const type = opts.typeOverride || move.type;
+    const fieldType = type === 'stellar' ? 'normal' : type;
     const se = type === e.weak;
     const nTargets = opts.nTargets || 1;
     // 規則
@@ -723,7 +776,7 @@
     else {
       // 被動「使出拍組招式攻擊時，容易擊中要害」之類：critStage: [{ scope, n }]
       let extra = 0;
-      for (const p of unit.passives) for (const c of p.critStage || []) if (scopeMatches(c.scope, kind) && (!c.moveId || c.moveId === move.id)) extra += c.n;
+      for (const p of unit.passives) for (const c of p.critStage || []) if (scopeMatches(c.scope, kind) && (!c.moveId || c.moveId === move.id) && (!c.cond || checkCond(state, unit, c.cond, {}))) extra += c.n;
       // 拍組招式／極巨化招式本來低一階；有「容易擊中要害」時不再減一階，另外 +1（巴哈姆特 DaSi 實測 18/18）
       const easy = (move.critStage || 0) + extra;
       pCrit = critChance(unit.stages.crit + easy + (kind !== 'move' && easy > 0 ? 1 : 0), kind !== 'move', cfg);
@@ -749,7 +802,7 @@
             if (who === 'otherAllies' && u === unit) continue;
             if (!scopeMatches(pw.scope, kind)) continue;
             if (pw.cat && pw.cat !== move.cat) continue;
-            if (pw.type && pw.type !== type) continue;
+            if (pw.type && pw.type !== type && pw.type !== fieldType) continue;
             if (pw.moveId && pw.moveId !== move.id) continue;
             if (!checkCond(state, unit, pw.cond, ctx)) continue;
             let v = pw.value;
@@ -774,8 +827,30 @@
 
     function powerFor(isCrit) {
       const b = bucketFor(isCrit);
-      let modifier = 1;
+      let modifier = move.powerMultiplier || 1;
       const modParts = [];
+      if (move.powerMultiplier) modParts.push(`招式威力 ×${move.powerMultiplier}`);
+      if (move.powerBySyncBuff) {
+        const mult = 1 + Math.min(10, state.syncBuff) * move.powerBySyncBuff;
+        modifier *= mult;
+        modParts.push(`依氣魄提升威力 ×${mult.toFixed(2)}`);
+      }
+      if (move.powerByBoost) {
+        const mult = 1 + unit.upNext[move.powerByBoost];
+        modifier *= mult;
+        modParts.push(`依下次威力增強提升威力 ×${mult.toFixed(2)}`);
+      }
+      if (move.powerByTargetStatus) {
+        const mult = 1 + liveStatus(e, state.t).reduce((sum, k) => sum + (move.powerByTargetStatus[k] || 0), 0);
+        modifier *= mult;
+        if (mult > 1) modParts.push(`依異常／妨害提升威力 ×${mult.toFixed(2)}`);
+      }
+      if (move.powerByResistance) {
+        const ranks = Math.max(0, unit.resistance[move.powerByResistance] || 0);
+        const mult = 1 + ranks * 0.5;
+        modifier *= mult;
+        modParts.push(`依屬性抵抗提升威力 ×${mult.toFixed(2)}`);
+      }
       for (const pm of move.powerIf || []) {
         if (checkCond(state, unit, pm.cond, { targetEnemy: e })) { modifier *= pm.mult; modParts.push(`${pm.label || pm.cond} ×${pm.mult}`); }
       }
@@ -817,8 +892,9 @@
       const dk = isPhys ? 'def' : 'spd';
       let rawA = unit.base[sk];
       if (unit.mega && unit.pair.megaScale) rawA = Math.floor(rawA * unit.pair.megaScale[sk] / 100);
+      if (unit.tera && unit.pair.teraScale) rawA = Math.floor(rawA * unit.pair.teraScale / 100);
       rawA += unit.flat[sk];
-      const themeType = (state.theme && state.theme.byType[type]) || 0;   // 屬性主題技能：只在使出這個屬性的攻擊時加
+      const themeType = (state.theme && state.theme.byType[fieldType]) || 0;   // 屬性主題技能：只在使出這個屬性的攻擊時加
       rawA += themeType;
       let aStage = unit.stages[sk];
       if (isCrit && aStage < 0) aStage = 0;
@@ -840,7 +916,7 @@
       if (kind !== 'trainer') mul(1 + 0.5 * state.syncBuff, `氣魄 ${state.syncBuff}`);
       // 天氣／場地／領域
       const f = state.field;
-      if (f.zone && f.zone.type === type) mul(f.zone.ex ? 3 : 1.5, `${f.zone.ex ? 'ＥＸ' : ''}${TYPE_ZH[type]}領域`);
+      if (f.zone && f.zone.type === fieldType) mul(f.zone.ex ? 3 : 1.5, `${f.zone.ex ? 'ＥＸ' : ''}${TYPE_ZH[type]}領域`);
       if (f.weather && ((f.weather.key === 'sunny' && type === 'fire') || (f.weather.key === 'rain' && type === 'water'))) mul(f.weather.ex ? 3 : 1.5, '天氣');
       if (f.terrain && f.terrain.type === type) mul(f.terrain.ex ? 3 : 1.5, '場地');
       // 鬥陣（招式和拍組招式，不含極巨化招式）
@@ -854,6 +930,8 @@
       const rb = e.rebuff[type] || 0;
       if (rb < 0) mul(REBUFF_DOWN[-rb], `${TYPE_ZH[type]}屬性抵抗 ${rb}`);
       else if (rb > 0) mul(REBUFF_UP[rb], `${TYPE_ZH[type]}屬性抵抗 +${rb}`);
+      if (type === 'stellar' && e.rebuff.normal < 0) mul(REBUFF_DOWN[-e.rebuff.normal], `一般屬性抵抗 ${e.rebuff.normal}`);
+      if (move.hitCount) mul(move.hitCount, `連續攻擊估算 ${move.hitCount} 次`);
       // 爆擊狀態（只對寶可夢招式）
       if (kind === 'move' && (move.cat === 'phys' ? e.brk.phys : e.brk.spec) > 0) mul(1.5, `${move.cat === 'phys' ? '物理' : '特殊'}招式爆擊狀態`);
       // 多目標
@@ -993,6 +1071,8 @@
   }
 
   function moveRequirementBlock(state, unit, move) {
+    if (unit.chargingMove && unit.chargingMove !== move.id) return '等待攻擊中，請再次選擇同一招式';
+    if (move.lockedUntilOwnSync && !unit.open[move.id]) return '尚未開放（自己要先使出拍組招式）';
     if (move.requires && !checkCond(state, unit, move.requires, {})) return `尚未開放（${move.requiresLabel}）`;
     if (move.opensOnceWeather && !state.weatherSeen?.has(move.opensOnceWeather) && state.field.weather?.key !== move.opensOnceWeather) {
       return '尚未開放（需要先設定指定的天氣）';
@@ -1001,8 +1081,9 @@
   }
 
   function moveGaugeCost(unit, move) {
-    if (kindOf(move) !== 'move' || unit.freeNext) return 0;
-    return Math.max(0, (move.gauge || 0) - (unit.mega ? move.megaGaugeReduction || 0 : 0));
+    if (kindOf(move) !== 'move' || unit.freeNext || unit.chargingMove === move.id) return 0;
+    const passiveCut = unit.passives.reduce((n, p) => n + (p.gaugeCostDown || 0), 0);
+    return Math.max(0, (move.gauge || 0) - (unit.mega ? move.megaGaugeReduction || 0 : 0) - passiveCut);
   }
 
   function spendUse(state, unit, move, ctx) {
@@ -1017,7 +1098,8 @@
     const u = state.units[slotIdx];
     if (!u) return [];
     const out = [];
-    for (const m of u.moves) {
+    for (const baseMove of u.moves) {
+      const m = moveInForm(u, baseMove);
       const kind = kindOf(m);
       const usesLeft = m.uses ? m.uses - (u.uses[m.id] || 0) : Infinity;
       const requirement = moveRequirementBlock(state, u, m);
@@ -1033,9 +1115,16 @@
       }
       out.push({ kind: kind === 'trainer' ? 'trainer' : 'move', move: m, ok, why, usesLeft, cost: moveGaugeCost(u, m) });
     }
-    if (u.sync) out.push({ kind: 'sync', move: u.sync, ok: state.syncCd <= 0, why: state.syncCd > 0 ? `拍組倒數還剩 ${state.syncCd}` : '', cost: 0 });
+    if (u.sync) {
+      const why = moveRequirementBlock(state, u, u.sync) || (state.syncCd > 0 ? `拍組倒數還剩 ${state.syncCd}` : '');
+      out.push({ kind: 'sync', move: u.sync, ok: !why, why, cost: 0 });
+    }
     if (u.max) out.push({ kind: 'max', move: u.max, ok: !u.maxUsed, why: u.maxUsed ? '這對拍組本場已極巨化' : '', cost: 0 });
     return out;
+  }
+
+  function targetsAllByPassive(unit, move) {
+    return unit.passives.some(p => p.targetsAllScope && scopeMatches(p.targetsAllScope, kindOf(move)));
   }
 
   function targetsOf(state, move, action, unit) {
@@ -1043,6 +1132,8 @@
     if (!live.length) return [];
     let t = move.target;
     if (move.group === 'max' && unit && unit.passives.some(p => p.maxTargetsAll)) t = 'oppAll';
+    // 「攻擊對象會變成全體」的被動：原本打單體的攻擊改打全體，威力不分攤（spreadAll 只看招式原本的目標）
+    if (t === 'opp1' && unit && move.cat !== 'status' && targetsAllByPassive(unit, move)) t = 'oppAll';
     // 6★EX 攻擊型：拍組招式攻擊對手全體，威力不會降低（拍組招式本來就沒有多目標減傷）
     if (move.group === 'sync' && unit && (hasExRole(unit, 'strikeP') || hasExRole(unit, 'strikeS'))) t = 'oppAll';
     if (t === 'oppAll') return live;
@@ -1067,6 +1158,7 @@
     if (action.kind === 'sync') move = u.sync;
     else if (action.kind === 'max') move = u.max;
     else move = u.moves.find(m => m.id === action.moveId);
+    move = moveInForm(u, move);
     if (!move) { res.warn.push('找不到這個招式'); res.t1 = state.t; res.events = []; res.after = snapshot(state); return res; }
     const replacementBlock = moveReplacementBlock(u, move) || moveRequirementBlock(state, u, move);
     if (replacementBlock) {
@@ -1075,6 +1167,8 @@
       return res;
     }
     const kind = kindOf(move);
+    const charging = move.chargeUnless && !u.chargingMove && !checkCond(state, u, move.chargeUnless, {});
+    const releasingCharge = u.chargingMove === move.id;
     res.move = move; res.kind = kind;
     const cfg = state.cfg;
     // 超級進化：在第一次拍組招式之前自動發生，這次拍組招式就吃得到超級進化的能力值
@@ -1093,6 +1187,7 @@
       waitFor(state, () => until - state.t);
       expireUs(state);
     }
+    if (move.thawsUser && u.status.freeze) delete u.status.freeze;
     if (u.status.paralysis && kind !== 'sync' && kind !== 'max') res.warn.push(`${u.name}麻痺中：有 25% 機率行動失敗（模擬當作成功）`);
     if (u.status.confusion && kind === 'move' && (move.cat === 'phys' || move.cat === 'spec')) {
       res.warn.push(`${u.name}混亂中：有機率攻擊自己（模擬當作成功）`);
@@ -1123,13 +1218,26 @@
     const spentGauge = move.variableGauge ? Math.min(move.variableGauge, Math.max(0, Math.floor(state.gauge - cost))) : 0;
     state.gauge = Math.max(0, state.gauge - cost - spentGauge);
 
+    if (charging) {
+      u.chargingMove = move.id;
+      note(state, `${u.name}進入等待攻擊狀態`);
+      advanceTime(state, animFor(state, u, move).sec, true);
+      res.foeActs = state.foeActs.slice();
+      res.t1 = state.t;
+      res.events = state.events.slice();
+      res.after = snapshot(state);
+      return res;
+    }
+    if (releasingCharge) u.chargingMove = null;
+
     // 傷害
     const tg = targetsOf(state, move, action, u);
     const n = tg.length;
     const isAttack = move.cat === 'phys' || move.cat === 'spec';
     // 指定沒命中（action.miss）：只有不是必中的寶可夢招式會沒命中，拍組招式和極巨化招式一定命中
-    const missed = !!action.miss && isAttack && kind === 'move' && move.acc > 0 && !u.passives.some(p => p.sureHit);
-    if (isAttack && kind === 'move' && move.acc && move.acc < 100 && !missed && !u.passives.some(p => p.sureHit)) {
+    const sureHit = u.passives.some(p => p.sureHit) || (move.sureHitIf && checkCond(state, u, move.sureHitIf, {}));
+    const missed = !!action.miss && tg.length > 0 && kind === 'move' && move.acc > 0 && !sureHit;
+    if (isAttack && kind === 'move' && move.acc && move.acc < 100 && !missed && !sureHit) {
       const s = clamp(u.stages.acc, -6, 6);
       const acc = Math.min(100, move.acc * (s >= 0 ? (6 + s) / 6 : 6 / (6 - s)));
       if (acc < 100) res.warn.push(`命中率約 ${Math.round(acc)}%（模擬當作命中）`);
@@ -1161,7 +1269,9 @@
     const landed = cfg.zeroDamageHit ? hitTargets.length > 0 : anyHit;
     res.time = state.t;
     // 消耗下次類狀態
+    let spentBoost = 0;
     if (isAttack && landed && kind === 'move') {
+      spentBoost = u.upNext[move.cat] || 0;
       if (move.cat === 'phys' && u.upNext.phys) { note(state, `${u.name}下次物理招式威力增強 ${u.upNext.phys} 階用掉`); u.upNext.phys = 0; }
       if (move.cat === 'spec' && u.upNext.spec) { note(state, `${u.name}下次特殊招式威力增強 ${u.upNext.spec} 階用掉`); u.upNext.spec = 0; }
     }
@@ -1170,15 +1280,15 @@
     if (isAttack && landed && u.seNext && tg.some(p => state.enemies[p].weak === (move.type))) { u.seNext = false; note(state, `${u.name}下次效果絕佳威力提升用掉`); }
 
     // 招式效果
-    const ctx = { actor: u, kind, move, spentGauge, target: tg[0] || action.target, hitTargets: isAttack ? (landed ? hitTargets : []) : tg, hit: landed || !isAttack, crit: critHappened && landed, allyTarget: action.allyTarget, notFirst: !!u.firstHitDone[move.id], notFirstMoveUse: !!u.firstHitDone[move.id] };
+    const ctx = { actor: u, kind, move, spentGauge, spentBoost, target: tg[0] || action.target, hitTargets: isAttack ? (landed ? hitTargets : []) : (missed ? [] : tg), hit: isAttack ? landed : !missed, crit: critHappened && landed, allyTarget: action.allyTarget, notFirst: !!u.firstHitDone[move.id], notFirstMoveUse: !!u.firstHitDone[move.id] };
     if (move.onUse) applyEffects(state, u, move.onUse, ctx);
-    if (move.onHit && landed) applyEffects(state, u, move.onHit, ctx);
+    if (move.onHit && landed && !missed) applyEffects(state, u, move.onHit, ctx);
     if (move.onFirstHit && landed && !u.firstHitDone[move.id]) applyEffects(state, u, move.onFirstHit, ctx);
     if (move.onCrit && critHappened && landed) applyEffects(state, u, move.onCrit, ctx);
-    if (landed || !isAttack) u.firstHitDone[move.id] = true;
+    if (landed || (!isAttack && !missed)) u.firstHitDone[move.id] = true;
     if (move.uses) spendUse(state, u, move, ctx);
     u.casts = u.casts || {}; u.casts[move.id] = (u.casts[move.id] || 0) + 1;
-    if (move.lockedUntilTeamSync) u.open[move.id] = false;
+    if (move.lockedUntilTeamSync || move.lockedUntilOwnSync) u.open[move.id] = false;
     if (kind === 'move' || kind === 'trainer') {
       u.hasUsedMove = true;
       for (const m of u.moves) if (m.lockedUntilOwnMove) u.open[m.id] = m.id !== move.id;
@@ -1203,6 +1313,10 @@
       fire(state, u, 'afterSync', { ...ctx, notFirst: !first });
       for (const o of state.units) if (o && o !== u) fire(state, o, 'allyAfterSync', ctx);
       u.firstSyncDone = true;
+      for (const m of u.moves) if (m.lockedUntilOwnSync) u.open[m.id] = true;
+      if (first && u.passives.some(p => p.restoreFirstBuddy)) {
+        applyEffects(state, u, u.moves.filter(m => m.group === 'buddy').map(m => ({ op: 'restoreUse', moveId: m.id })), ctx);
+      }
       // 6★EX
       if (first && u.slot.ex6) ex6Effect(state, u, u.role);
       if (first && u.slot.exRole && u.exRole) ex6Effect(state, u, u.exRole);
@@ -1219,6 +1333,7 @@
       if (landed && isAttack) {
         fire(state, u, 'afterAttackHit', { ...ctx, notFirst: u.firstAttackHitDone });
         u.firstAttackHitDone = true;
+        fireAll(state, 'teamAttackHit', ctx);
       }
       state.pokemonMoves = (state.pokemonMoves || 0) + 1;
       fire(state, u, 'afterMove', ctx);
@@ -1477,9 +1592,19 @@
       const key = type === 'fire' ? 'sunny' : 'rain';
       const message = setWeatherOrTerrain(state, 'weather', { key, ex: false, until: state.t + cfg.fieldSec + bonus + fieldExt(state, 'weather', key) });
       note(state, src + (message || (key === 'sunny' ? '晴天' : '下雨')));
+      if (state.field.weather?.key === key) {
+        const ctx = { actor: u, fieldKey: key };
+        fire(state, u, 'selfSetWeather', ctx);
+        fireAll(state, 'teamSetWeather', ctx);
+      }
     } else if (type === 'electric' || type === 'grass' || type === 'psychic') {
       const message = setWeatherOrTerrain(state, 'terrain', { type, ex: false, until: state.t + cfg.fieldSec + bonus + fieldExt(state, 'terrain', type) });
       note(state, src + (message || `${TYPE_ZH[type]}場地`));
+      if (state.field.terrain?.type === type) {
+        const ctx = { actor: u, fieldKey: type };
+        fire(state, u, 'selfSetTerrain', ctx);
+        fireAll(state, 'teamSetTerrain', ctx);
+      }
     } else {
       return setZone(state, u, type, false, src, bonus);
     }
@@ -1543,6 +1668,6 @@
   return {
     FX_LABEL, FX_KEY, TYPE_KEYS, TYPE_ZH, STAGE_MULT, SPEED_MULT, ROLLS, ROLE, ROLE_ZH, STATUS_ZH, INTERFERENCE, RULE_ZH, CONFIG_META, DEFAULT_CONFIG, LUCKY, EX_ROLE_STATS,
     statAtLevel, stageMult, powerAtLevel, critChance, gaugeRate, foeGaugeRate, foePeek,
-    buildUnit, potentialMax, teamTheme, createBattle, calcDamage, act, simulate, animFor, availableActions, snapshot, scoreOf, rulesFor, secPerBar, teamSpeed,
+    buildUnit, potentialMax, teamTheme, createBattle, calcDamage, moveInForm, targetsAllByPassive, act, simulate, animFor, availableActions, snapshot, scoreOf, rulesFor, secPerBar, teamSpeed,
   };
 });
