@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10021910000",
+    "releaseDate": "2025-10-31",
     "name": "阿爾套裝青綠＆大比鳥",
     "short": "阿爾套裝青綠",
     "mon": "大比鳥",

@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10290000000",
+    "releaseDate": "2023-10-01",
     "name": "明耀＆狙射樹梟",
     "short": "明耀",
     "mon": "狙射樹梟",

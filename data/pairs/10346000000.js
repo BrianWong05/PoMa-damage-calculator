@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10346000000",
+    "releaseDate": "2026-11-12",
     "name": "凰檗＆恰雷姆",
     "short": "凰檗",
     "mon": "恰雷姆",

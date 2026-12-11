@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10250800000",
+    "releaseDate": "2026-11-12",
     "name": "彩豆（制服）＆怪力",
     "short": "彩豆",
     "mon": "怪力",

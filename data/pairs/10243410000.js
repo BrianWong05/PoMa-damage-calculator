@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10243410000",
+    "releaseDate": "2025-08-28",
     "name": "小優（2025週年慶）＆閃焰王牌",
     "short": "小優（2025週年慶）",
     "mon": "閃焰王牌",

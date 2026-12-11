@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10098900000",
+    "releaseDate": "2026-11-01",
     "name": "阿爾套裝哈烏＆雷丘（阿羅拉的樣子）",
     "short": "阿爾套裝哈烏",
     "mon": "雷丘（阿羅拉的樣子）",

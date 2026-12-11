@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10089900000",
+    "releaseDate": "2025-03-10",
     "name": "阿爾套裝N＆索羅亞克",
     "short": "阿爾套裝N",
     "mon": "索羅亞克",

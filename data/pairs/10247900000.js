@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10247900000",
+    "releaseDate": "2024-11-29",
     "name": "阿爾套裝丹帝＆噴火龍",
     "short": "阿爾套裝丹帝",
     "mon": "噴火龍",

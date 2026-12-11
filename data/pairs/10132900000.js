@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10132900000",
+    "releaseDate": "2025-04-30",
     "name": "阿爾套裝阿戴克＆火神蛾",
     "short": "阿爾套裝阿戴克",
     "mon": "火神蛾",

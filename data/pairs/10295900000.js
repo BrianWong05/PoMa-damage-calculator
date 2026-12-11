@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10295900000",
+    "releaseDate": "2026-07-20",
     "name": "阿爾套裝也慈＆晶光花",
     "short": "阿爾套裝也慈",
     "mon": "晶光花",

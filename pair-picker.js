@@ -54,7 +54,9 @@ window.PairPicker = (() => {
         if (String(selected?.id ?? '') === String(id)) return;
         onSelect(String(id));
       };
-      const cards = Object.values(pairs).sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant')).map(pair => {
+      const cards = Object.values(pairs).sort((a, b) =>
+        (b.releaseDate ?? '').localeCompare(a.releaseDate ?? '') || a.name.localeCompare(b.name, 'zh-Hant')
+      ).map(pair => {
         const [trainer, pokemon = pair.mon] = pair.name.split('＆');
         const used = taken.has(String(pair.id));
         const active = pair.id === selected?.id;

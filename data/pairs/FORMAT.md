@@ -22,6 +22,7 @@ All names and descriptions must be the official zh-TW strings from the brybry ls
 ```js
 {
   id: '10250800000',                 // trainerId (string)
+  releaseDate: '2026-11-12',         // first in-game availability (YYYY-MM-DD in UTC); see ADDING-A-PAIR.md for the source and verification
   name: '彩豆（制服）＆怪力',          // trainer_verbose_name (or trainer_name) + '＆' + monster_name
   short: '彩豆',                      // short label for the UI
   mon: '怪力',

@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10242410001",
+    "releaseDate": "2026-11-12",
     "name": "小勝（學院）＆武道熊師（連擊流）",
     "short": "小勝（連擊流）",
     "mon": "武道熊師",

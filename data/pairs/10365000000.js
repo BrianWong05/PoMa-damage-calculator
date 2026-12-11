@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10365000000",
+    "releaseDate": "2026-02-27",
     "name": "赤紅（１９９６）＆皮卡丘",
     "short": "赤紅（１９９６）",
     "mon": "皮卡丘",

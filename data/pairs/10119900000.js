@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10119900000",
+    "releaseDate": "2026-10-30",
     "name": "阿爾套裝格拉吉歐＆銀伴戰獸",
     "short": "阿爾套裝格拉吉歐",
     "mon": "銀伴戰獸",

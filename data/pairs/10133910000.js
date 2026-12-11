@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10133910000",
+    "releaseDate": "2025-07-15",
     "name": "阿爾套裝小銀＆鳳王",
     "short": "阿爾套裝小銀",
     "mon": "鳳王",

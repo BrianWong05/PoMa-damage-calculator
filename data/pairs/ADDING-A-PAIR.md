@@ -6,11 +6,14 @@
 
 - 從 brybry 的 `/masters/data/proto/<Table>.json` 查 `Trainer` 的 `trainerId`，確認服裝、寶可夢及型態。將資料版本和 ID 寫進新檔案的檔頭。
 - 以同版的 `/masters/data/lsd/<table>_zh-TW.json` 取得官方繁中名稱和說明。移除遊戲插入的換行，保留全形數字。
+- 在 [PoMaTools 的拍組資料](https://pomatools.site/data/sync_meta_list.json) 用 `trainerId` 找到同一組拍組，將 `meta._startDate` 的毫秒時間戳轉成 UTC 日期，取 `YYYY-MM-DD` 作為首次推出日期。例如 `new Date(1794463200000).toISOString().slice(0, 10)` 得到 `2026-11-12`。若欄位缺漏或為 0，改用遊戲的首次開放公告核對。
 - 欄位和效果寫法查 [FORMAT.md](FORMAT.md)。該檔開頭的路徑是舊版，載入位置依本指南。
 
 ## 2. 建立拍組檔
 
 新增 `data/pairs/<trainerId>.js`。以[彩豆（制服）＆怪力](10250800000.js)為一般範例，保留掛到 `root.PAIRS` 和匯出 `module.exports` 的結尾。檔名和字串型別的 `PAIR.id` 使用同一個 `trainerId`。
+
+在 `PAIR.id` 下方加入字串型別的 `releaseDate`，例如 `"releaseDate": "2026-11-12"`。
 
 1. 填屬性、弱點、體系、EX 體系和初始星數。從 `Monster` 填六項能力值，每項依 Lv.1／30／45／100／120／140／200 的順序填七筆。
 2. 填主題技能，做法見下面的「主題技能」。`tags` 和 `themeSkills` 兩項都要填，少了 `themeSkills` 這組拍組就不會給隊伍任何主題加成。
@@ -58,6 +61,7 @@ themeSkills: [
 
 ## 4. 驗收
 
+- 在傷害計算器或隊伍編輯器打開「選擇拍組」，確認新拍組按首次推出日期排在正確位置。日期由新到舊，同日按繁體中文名稱排序。
 - 在 `damage-calculator` 執行 `node --test`。現有測試會掃描新增資料檔，檢查石盤座標、重疊和中心格，以及每個主題標籤都有 `themeSkills` 數值、順序和 `tags` 一致。測試只檢查有沒有填，數值填錯它抓不到。
 - 對照遊戲內這組拍組的隊伍技能說明，核對 `themeSkills` 每個主題的數值。
 - 開傷害計算器選入新拍組。對照遊戲或原始資料核對一組已知培養設定的能力值及招式威力，再比較新拍組特有的條件成立前後的傷害或狀態。

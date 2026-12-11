@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10091900000",
+    "releaseDate": "2024-08-28",
     "name": "阿爾套裝竹蘭＆烈咬陸鯊",
     "short": "阿爾套裝竹蘭",
     "mon": "烈咬陸鯊",

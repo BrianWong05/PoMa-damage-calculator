@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10111900000",
+    "releaseDate": "2024-09-01",
     "name": "阿爾套裝阿渡＆快龍",
     "short": "阿爾套裝阿渡",
     "mon": "快龍",

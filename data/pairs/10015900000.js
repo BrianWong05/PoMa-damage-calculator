@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10015900000",
+    "releaseDate": "2026-02-19",
     "name": "阿爾套裝小剛＆大岩蛇",
     "short": "阿爾套裝小剛",
     "mon": "大岩蛇",

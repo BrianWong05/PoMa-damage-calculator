@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10110900000",
+    "releaseDate": "2026-02-17",
     "name": "阿爾套裝小霞＆寶石海星",
     "short": "阿爾套裝小霞",
     "mon": "寶石海星",

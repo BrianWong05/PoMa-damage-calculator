@@ -2,6 +2,7 @@
 (function (root) {
   const PAIR = {
     "id": "10090900000",
+    "releaseDate": "2024-08-30",
     "name": "阿爾套裝大吾＆巨金怪",
     "short": "阿爾套裝大吾",
     "mon": "巨金怪",
