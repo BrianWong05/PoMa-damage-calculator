@@ -568,4 +568,112 @@ t('主題技能：全隊的部分加進能力值，屬性主題只在用那個�
   assert.strictEqual(rawA(st, hop, hopMove), hop.base.atk + hop.flat.atk + 48);
 });
 
+t('赤紅（１９９６）：同步招式換招、全體命中、電氣場地和關都鬥陣', () => {
+  const pair = require('../data/pairs/10365000000');
+  const st = battle(pair, {
+    leader: 'brock', round: 4,
+    team: [{ pairId: pair.id, level: 200, moveLevel: 5, ex6: true, exRole: true, grid: [1036500031, 1036500060, 1036500084, 1036500085] }, null, null],
+    pairs: { [pair.id]: pair },
+    config: { foeActs: false },
+  });
+  const action = id => E.availableActions(st, 0).find(a => a.move.id === id);
+  const act = moveId => E.act(st, { slot: 0, kind: 'move', moveId, target: 'center' });
+
+  assert.strictEqual(st.units[0].stages.spa, 6);
+  assert.strictEqual(action(6179).ok, true);
+  assert.strictEqual(action(6180).ok, false);
+  assert.strictEqual(act(6180).hits.length, 0);
+  act(13659);
+  assert.deepStrictEqual(Object.keys(st.field.circles), ['kanto_phys', 'kanto_spec', 'kanto_def']);
+  assert.strictEqual(action(13659).usesLeft, 1);
+  act(13659);
+  assert.strictEqual(action(13659).usesLeft, 0);
+  st.syncCd = 0;
+  const sync = E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  assert.strictEqual(sync.hits.length, 3);
+  assert.strictEqual(st.syncCd, st.cfg.syncCdStart - 3);
+  assert.strictEqual(st.units[0].upNext.spec, 2);
+  assert.strictEqual(st.field.terrain.type, 'electric');
+  const original = act(6179);
+  assert.strictEqual(original.hits.length, 3);
+  assert.ok(original.hits.every(h => h.d.pCrit === 1));
+  for (const pos of ['left', 'center', 'right']) assert.strictEqual(st.enemies[pos].stages.spd, -6);
+  assert.strictEqual(original.after.field.terrain.until, original.time + st.cfg.fieldSec + 30);
+  assert.strictEqual(action(6179).ok, false);
+  assert.strictEqual(act(6179).hits.length, 0);
+  assert.strictEqual(action(6180).ok, true);
+  assert.strictEqual(st.units[0].gridPower[6180], 500);
+  assert.strictEqual(act(6180).hits.length, 3);
+  assert.strictEqual(act(6180).hits.length, 0);
+});
+
+function arcBattle(id) {
+  const pair = require(`../data/pairs/${id}.js`);
+  return battle(pair, {
+    team: [{ pairId: pair.id, level: 150, moveLevel: 5 }, null, null],
+    pairs: { [pair.id]: pair },
+    config: { enemyMode: 'actions', enemyEvery: Infinity, foeActs: false, gaugeStart: 6 },
+  });
+}
+
+t('阿爾青綠：超級進化前後只顯示該形態的空氣斬，訓練家招式可回復同步招式次數', () => {
+  const st = arcBattle('10021910000');
+  const ids = () => E.availableActions(st, 0).map(a => a.move.id);
+  const act = (moveId) => E.act(st, { slot: 0, kind: 'move', moveId, target: 'center' });
+  assert(ids().includes(403));
+  assert(!ids().includes(6159));
+  assert.strictEqual(act(6159).hits.length, 0);
+  st.syncCd = 0;
+  E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  assert(st.units[0].mega);
+  assert(!ids().includes(403));
+  assert(ids().includes(6159));
+  assert(act(6159).hits.length);
+  assert.strictEqual(st.units[0].uses[6159], 1);
+  act(10213);
+  assert.strictEqual(st.units[0].uses[6159], 0);
+});
+
+t('阿爾哈烏：開場降電抗，拍後消耗電氣場地次數並回復同步招式', () => {
+  const st = arcBattle('10098900000');
+  const u = st.units[0];
+  const acts = () => E.availableActions(st, 0);
+  assert.strictEqual(st.enemies.center.rebuff.electric, -1);
+  assert(acts().find(a => a.move.id === 6242).ok);
+  assert(!acts().find(a => a.move.id === 6243).ok);
+  E.act(st, { slot: 0, kind: 'move', moveId: 6242, target: 'center' });
+  assert(acts().find(a => a.move.id === 6243).ok);
+  E.act(st, { slot: 0, kind: 'move', moveId: 6243 });
+  st.syncCd = 0;
+  E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  assert.strictEqual(u.uses[604], 1);
+  assert.strictEqual(u.uses[6243], 0);
+  assert.strictEqual(st.field.terrain.type, 'electric');
+  assert.strictEqual(u.stages.spe, 2);
+  assert.strictEqual(st.syncCd, st.cfg.syncCdStart - 3);
+});
+
+t('阿爾竹蘭：沙暴開放同步招式並觸發大地領域', () => {
+  const st = arcBattle('10091900000');
+  const buddy = () => E.availableActions(st, 0).find(a => a.move.id === 6076);
+  assert(!buddy().ok);
+  E.act(st, { slot: 0, kind: 'move', moveId: 201 });
+  assert(buddy().ok);
+  assert.strictEqual(st.field.weather.key, 'sandstorm');
+  assert.strictEqual(st.field.zone.type, 'ground');
+});
+
+t('阿爾也慈：開場劇毒使同步招式可用，首次命中附加雙爆擊並設定劇毒領域', () => {
+  const st = arcBattle('10295900000');
+  const center = st.enemies.center;
+  assert(center.status.toxic);
+  assert(E.availableActions(st, 0).find(a => a.move.id === 6206).ok);
+  const result = E.act(st, { slot: 0, kind: 'move', moveId: 6206, target: 'center' });
+  assert(result.hits.length);
+  assert(center.brk.phys > 0 && center.brk.spec > 0);
+  assert.strictEqual(st.field.zone.type, 'poison');
+  assert.strictEqual(st.units[0].upNext.phys, 2);
+  assert.strictEqual(st.units[0].upNext.spec, 2);
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);

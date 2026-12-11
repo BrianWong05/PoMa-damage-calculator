@@ -234,6 +234,7 @@
     }
     const passives = (pair.passives || []).slice();
     if (pair.teraMove) moves.push(pair.teraMove);
+    if (pair.followUpMove) moves.push(pair.followUpMove);
     moves = moves.map(m => gridAccuracy[m.id] ? { ...m, acc: Math.min(100, m.acc + gridAccuracy[m.id]) } : m);
     if ((slot.sa || 0) >= 5 && pair.saPassive) passives.unshift(pair.saPassive);
     passives.push(...gridPassives);
@@ -369,6 +370,7 @@
       for (const tr of p.triggers || []) {
         if (tr.on !== on) continue;
         if (tr.first && ctx.notFirst) continue;
+        if (tr.firstMoveUse && ctx.notFirstMoveUse) continue;
         if (tr.kind && ctx.kind !== tr.kind) continue;
         if (tr.requireHit && !ctx.hit) continue;
         if (tr.moveId && (!ctx.move || ctx.move.id !== tr.moveId)) continue;
@@ -380,6 +382,11 @@
         if (p.teamOnce) {
           if (seenTeamOnce.has(p.teamOnce + ':' + on)) continue;
           seenTeamOnce.add(p.teamOnce + ':' + on);
+        }
+        if (tr.firstForTrigger) {
+          unit.firedTriggers ||= new Set();
+          if (unit.firedTriggers.has(tr)) continue;
+          unit.firedTriggers.add(tr);
         }
         applyEffects(state, unit, tr.do, { ...ctx, source: p.name });
       }
@@ -424,7 +431,14 @@
     return t;
   }
   // 「每增加１對擁有某標籤的拍組，效果再增加」：n + perTagN × (數量 − 1)，絕對值不超過 cap
-  function effN(state, ef) {
+  function effN(state, ef, actor, ctx) {
+    if (ef.scale) {
+      const values = {
+        ...actor.stages, syncBoost: actor.upNext.sync,
+        hitTargets: ctx.hitTargets?.length || 0, spentGauge: ctx.spentGauge ?? 0,
+      };
+      return (ef.sign || 1) * clamp((values[ef.scale] || 0) + (ef.offset || 0), 0, ef.cap);
+    }
     let n = ef.n || 0;
     if (ef.perTag) {
       n += (ef.perTagN || 0) * (teamTagCount(state, ef.perTag) - 1);
@@ -453,6 +467,7 @@
       if (cur[key] === next[key] && cur.until > next.until) return `ＥＸ${label}保留較長的剩餘時間`;
     }
     state.field[field] = next;
+    if (field === 'weather') (state.weatherSeen ||= new Set()).add(next.key);
     return '';
   }
   function liveStatus(e, t) { return Object.keys(e.status).filter(k => e.status[k] && e.status[k].until > t && e.status[k].acts > 0); }
@@ -467,7 +482,7 @@
     // 同一個效果一次升／降好幾個能力：標籤錯開約 0.6 秒，但只佔一格時間（不論幾個能力、幾階段、幾個目標）
     const statShown = new Set();
     for (const ef of effects) {
-      if (ef.if && !checkCond(state, actor, ef.if, ctx)) continue;
+      if (ef.if && !checkCond(state, actor, ef.if, { ...ctx, targetEnemy: state.enemies[ctx.target] })) continue;
       const src = ctx.source ? `［${ctx.source}］` : '';
       const fx = cat => addAnim(state, ctx.source && PASSIVE_IN_BANNER.has(cat) ? null : cat, ctx.source);
       // 有機率的效果：依設定當作沒發生或發生（status 自己處理，提示文字比較清楚）
@@ -480,18 +495,24 @@
       if (ef.op === 'mega' && !actor.mega) fx('mega');
       switch (ef.op) {
         case 'stat': {
+          const n = effN(state, ef, actor, ctx);
           if (['self', 'allies', 'otherAllies', 'allyTarget'].includes(ef.who)) {
-            for (const u of unitsFor(state, actor, ef.who, ctx)) u.stages[ef.stat] = clamp(u.stages[ef.stat] + ef.n, ef.stat === 'crit' ? 0 : -6, ef.stat === 'crit' ? 3 : 6);
-            note(state, `${src}${whoZh(ef.who, actor)}${STAT_ZH[ef.stat]}${ef.n > 0 ? '+' : ''}${ef.n}`);
-            const cat = ef.n > 0 ? 'statUp' : 'statDown';
+            for (const u of unitsFor(state, actor, ef.who, ctx)) {
+              u.stages[ef.stat] = clamp(u.stages[ef.stat] + n, ef.stat === 'crit' ? 0 : -6, ef.stat === 'crit' ? 3 : 6);
+              if (u.stages[ef.stat] > 0) {
+                for (const m of u.moves) if (m.opensOnceStatRaised === ef.stat) u.open[m.id] = true;
+              }
+            }
+            note(state, `${src}${whoZh(ef.who, actor)}${STAT_ZH[ef.stat]}${n > 0 ? '+' : ''}${n}`);
+            const cat = n > 0 ? 'statUp' : 'statDown';
             if (!statShown.has('us' + cat)) { statShown.add('us' + cat); fx(cat); }
           } else {
             for (const e of enemiesFor(state, ef.who, ctx)) {
-              if (ef.stat === 'def' && ef.n < 0 && e.defDropImmune) { note(state, `${src}${e.mon}防禦不會降低`); continue; }
-              e.stages[ef.stat] = clamp((e.stages[ef.stat] || 0) + ef.n, -6, 6);
+              if (ef.stat === 'def' && n < 0 && e.defDropImmune) { note(state, `${src}${e.mon}防禦不會降低`); continue; }
+              e.stages[ef.stat] = clamp((e.stages[ef.stat] || 0) + n, -6, 6);
             }
-            note(state, `${src}對手${STAT_ZH[ef.stat]}${ef.n > 0 ? '+' : ''}${ef.n}`);
-            const cat = ef.n < 0 ? 'statDown' : 'statUp';
+            note(state, `${src}對手${STAT_ZH[ef.stat]}${n > 0 ? '+' : ''}${n}`);
+            const cat = n < 0 ? 'statDown' : 'statUp';
             if (!statShown.has('foe' + cat)) { statShown.add('foe' + cat); fx(cat); }
           }
           break;
@@ -509,8 +530,9 @@
           break;
         }
         case 'upNext': {
-          for (const u of unitsFor(state, actor, ef.who, ctx)) u.upNext[ef.cat] = clamp(u.upNext[ef.cat] + effN(state, ef), 0, 10);
-          note(state, `${src}${whoZh(ef.who, actor)}下次${CAT_ZH[ef.cat]}威力增強+${ef.n}`);
+          const n = effN(state, ef, actor, ctx);
+          for (const u of unitsFor(state, actor, ef.who, ctx)) u.upNext[ef.cat] = clamp(u.upNext[ef.cat] + n, 0, 10);
+          note(state, `${src}${whoZh(ef.who, actor)}下次${CAT_ZH[ef.cat]}威力增強+${n}`);
           break;
         }
         case 'critNext': for (const u of unitsFor(state, actor, ef.who, ctx)) u.critNext = true; note(state, `${src}${whoZh(ef.who, actor)}下次必中要害`); break;
@@ -518,7 +540,7 @@
         case 'freeNext': for (const u of unitsFor(state, actor, ef.who, ctx)) u.freeNext = true; note(state, `${src}${whoZh(ef.who, actor)}下次計量槽消耗０`); break;
         case 'syncCd': {
           const before = state.syncCd;
-          state.syncCd = Math.max(0, state.syncCd + effN(state, ef));
+          state.syncCd = Math.max(0, state.syncCd + effN(state, ef, actor, ctx));
           note(state, `${src}拍組倒數 ${before}→${state.syncCd}`);
           break;
         }
@@ -535,14 +557,23 @@
           // 不同的鬥陣可以同時存在、倍率相乘；同一種鬥陣重新設定時重新計時
           state.field.circles[ef.key] = { key: ef.key, name: ef.name, cat: ef.cat, tag: ef.tag, level, by: actor.idx, until: state.t + state.cfg.fieldSec + ext };
           note(state, `${src}${ef.name}（${ef.tag} ${level} 對，${state.cfg.fieldSec + ext} 秒）`);
-          fire(state, actor, 'selfSetCircle', { ...ctx, notFirst: false });
+          fire(state, actor, 'selfSetCircle', { ...ctx, fieldKey: ef.key, notFirst: false });
           break;
         }
         case 'zone': setZone(state, actor, ef.type, !!ef.ex, src); break;
+        case 'terrain': {
+          const until = state.t + state.cfg.fieldSec + fieldExt(state, 'terrain', ef.type);
+          const message = setWeatherOrTerrain(state, 'terrain', { type: ef.type, ex: !!ef.ex, until });
+          note(state, src + (message || `${TYPE_ZH[ef.type]}場地`));
+          fx('field');
+          if (state.field.terrain?.type === ef.type) fire(state, actor, 'selfSetTerrain', { ...ctx, fieldKey: ef.type });
+          break;
+        }
         case 'weather': {
           if (state.field.weather && state.field.weather.permanent && state.field.weather.byEnemy) note(state, `${src}蓋掉對手的永久晴天（推測可行，改成一般持續時間）`);
           const message = setWeatherOrTerrain(state, 'weather', { key: ef.key, ex: !!ef.ex, until: state.t + state.cfg.fieldSec + fieldExt(state, 'weather', ef.key) });
           if (message) note(state, src + message);
+          if (state.field.weather?.key === ef.key) fire(state, actor, 'selfSetWeather', { ...ctx, fieldKey: ef.key });
           break;
         }
         case 'break': {
@@ -557,7 +588,8 @@
           for (const e of enemiesFor(state, ef.who, ctx)) {
             if (e.statusImmune.has(ef.kind)) { note(state, `${src}${e.mon}不會陷入${STATUS_ZH[ef.kind]}`); continue; }
             if (e.nullUntil > state.t) { note(state, `${src}${e.mon}處於無效化狀態，不會陷入${STATUS_ZH[ef.kind]}`); continue; }
-            if (liveStatus(e, state.t).includes(ef.kind)) continue;
+            const live = liveStatus(e, state.t);
+            if (live.includes(ef.kind) || (ABNORMAL.includes(ef.kind) && live.some(k => ABNORMAL.includes(k)))) continue;
             const c = state.cfg;
             e.status[ef.kind] = ef.kind === 'flinch' ? { until: state.t + c.flinchSec, acts: Infinity }
               : ef.kind === 'confusion' ? { until: Infinity, acts: c.confusionActs }
@@ -569,8 +601,17 @@
           break;
         }
         case 'rebuff': {
-          for (const e of enemiesFor(state, ef.who, ctx)) e.rebuff[ef.type] = clamp((e.rebuff[ef.type] || 0) + effN(state, ef), -3, 3);
+          for (const e of enemiesFor(state, ef.who, ctx)) e.rebuff[ef.type] = clamp((e.rebuff[ef.type] || 0) + effN(state, ef, actor, ctx), -3, 3);
           note(state, `${src}對手${TYPE_ZH[ef.type]}屬性抵抗${ef.n}`);
+          break;
+        }
+        case 'clearPositiveStat': actor.stages[ef.stat] = Math.min(actor.stages[ef.stat], 0); break;
+        case 'clearSyncBoost': actor.upNext.sync = 0; break;
+        case 'spendUse': {
+          const move = actor.moves.find(m => m.id === ef.moveId);
+          if (!move?.uses || (actor.uses[move.id] || 0) >= move.uses) break;
+          spendUse(state, actor, move, ctx);
+          applyEffects(state, actor, ef.effects, ctx);
           break;
         }
         case 'restoreUse': {
@@ -581,7 +622,11 @@
           break;
         }
         case 'mega': if (!actor.mega) { actor.mega = true; note(state, `${src}${actor.name}超級進化`); } break;
-        case 'heal': actor.unscathed = true; for (const u of state.units) if (u) u.unscathed = true; note(state, `${src}全隊回復`); break;
+        case 'heal': {
+          for (const u of unitsFor(state, actor, ef.who || 'allies', ctx)) u.unscathed = true;
+          note(state, `${src}${ef.who === 'self' ? actor.name : '全隊'}回復`);
+          break;
+        }
         case 'open': for (const u of unitsFor(state, actor, ef.who || 'self', ctx)) u.open[ef.moveId] = true; break;
         case 'note': note(state, `${src}${ef.text}`); break;
         default: note(state, `（未支援的效果 ${ef.op}）`);
@@ -602,8 +647,21 @@
       case 'crit': return !!ctx.crit;
       case 'anyCircle': return Object.keys(state.field.circles).length > 0;
       case 'circle': return !!state.field.circles[c.key];
+      case 'terrain': return state.field.terrain?.type === c.type;
+      case 'targetStatDown': return (tgt?.stages[c.stat] || 0) < 0;
       case 'targetStatus': return tgt && liveStatus(tgt, state.t).length > 0;
-      case 'targetStatusKind': return tgt && liveStatus(tgt, state.t).includes(c.kind);
+      case 'targetStatusKind': return tgt && liveStatus(tgt, state.t).some(k => k === c.kind || (c.kind === 'poison' && k === 'toxic'));
+      case 'targetAilment': return tgt && liveStatus(tgt, state.t).some(k => ABNORMAL.includes(k));
+      case 'targetRebuff': return tgt && Object.values(tgt.rebuff).some(n => n < 0);
+      case 'enemyRebuff': return Object.values(state.enemies).some(e => !e.ko && Object.values(e.rebuff).some(n => n < 0));
+      case 'enemyStatus': return Object.values(state.enemies).some(e => !e.ko && liveStatus(e, state.t).some(k => c.kind ? k === c.kind : ABNORMAL.includes(k)));
+      case 'ownMoveUsed': return !!unit.hasUsedMove;
+      case 'teamMoves': return (state.pokemonMoves || 0) >= c.n;
+      case 'teamSyncUsed': return state.syncCount > 0;
+      case 'syncBoost': return unit.upNext.sync > 0;
+      case 'noSyncBuff': return state.syncBuff === 0;
+      case 'notMega': return !unit.mega;
+      case 'setField': return ctx.fieldKey === c.key;
       case 'targetConfused': return tgt && liveStatus(tgt, state.t).includes('confusion');
       case 'targetFlinched': return tgt && liveStatus(tgt, state.t).includes('flinch');
       case 'targetBreak': return tgt && tgt.brk[c.cat || 'phys'] > 0;
@@ -726,6 +784,23 @@
         const s = Math.max(0, unit.stages[powerStat]);
         const m = 1 + Math.min(1, s * 0.167);
         modifier *= m; modParts.push(`${STAT_ZH[powerStat]}提高 ${s} 階 ×${m.toFixed(3)}`);
+      }
+      if (move.powerByTargetDrops) {
+        const drops = move.powerByTargetDrops.reduce((sum, k) => sum + Math.max(0, -(e.stages[k] || 0)), 0);
+        const mult = 1 + Math.min(1, drops / (6 * move.powerByTargetDrops.length));
+        modifier *= mult;
+        modParts.push(`對手能力降低 ${drops} 階 ×${mult.toFixed(3)}`);
+      }
+      if (move.powerBySyncBoost) {
+        const mult = 1 + unit.upNext.sync / 10;
+        modifier *= mult;
+        modParts.push(`下次拍組招式威力增強 ${unit.upNext.sync} 階 ×${mult.toFixed(3)}`);
+      }
+      if (move.variableGauge) {
+        const spent = opts.spentGauge ?? Math.min(move.variableGauge, Math.floor(state.gauge));
+        const mult = 1 + spent / move.variableGauge;
+        modifier *= mult;
+        modParts.push(`消耗 ${spent} 格計量槽 ×${mult.toFixed(3)}`);
       }
       if (cfg.upNextMode === 'multiply' && kind === 'move' && move.cat !== 'status') {
         const r = move.cat === 'phys' ? unit.upNext.phys : unit.upNext.spec;
@@ -905,6 +980,39 @@
 
   // ───────────────────────── 行動 ─────────────────────────
   /** action = { slot, kind:'move'|'sync'|'max'|'wait', moveId, target:'center'|'left'|'right', allyTarget, seconds } */
+  function moveReplacementBlock(unit, move) {
+    if (move.replaces && !unit.casts?.[move.replaces]) {
+      const original = unit.moves.find(m => m.id === move.replaces);
+      return `尚未開放（需先使出「${original.name}」）`;
+    }
+    if (move.replaces && (unit.uses[move.id] || 0) >= move.uses) return '這個招式的次數已經用完';
+    if (unit.casts?.[move.id] && unit.moves.some(m => m.replaces === move.id)) {
+      return '這個招式已被替換';
+    }
+    return '';
+  }
+
+  function moveRequirementBlock(state, unit, move) {
+    if (move.requires && !checkCond(state, unit, move.requires, {})) return `尚未開放（${move.requiresLabel}）`;
+    if (move.opensOnceWeather && !state.weatherSeen?.has(move.opensOnceWeather) && state.field.weather?.key !== move.opensOnceWeather) {
+      return '尚未開放（需要先設定指定的天氣）';
+    }
+    return '';
+  }
+
+  function moveGaugeCost(unit, move) {
+    if (kindOf(move) !== 'move' || unit.freeNext) return 0;
+    return Math.max(0, (move.gauge || 0) - (unit.mega ? move.megaGaugeReduction || 0 : 0));
+  }
+
+  function spendUse(state, unit, move, ctx) {
+    unit.uses[move.id] = (unit.uses[move.id] || 0) + 1;
+    if (unit.uses[move.id] === move.uses && !unit.depleted.has(move.id)) {
+      unit.depleted.add(move.id);
+      fire(state, unit, 'firstDepleteMove', { ...ctx, move });
+    }
+  }
+
   function availableActions(state, slotIdx) {
     const u = state.units[slotIdx];
     if (!u) return [];
@@ -912,14 +1020,18 @@
     for (const m of u.moves) {
       const kind = kindOf(m);
       const usesLeft = m.uses ? m.uses - (u.uses[m.id] || 0) : Infinity;
-      let ok = usesLeft > 0, why = usesLeft > 0 ? '' : '次數用完';
+      const requirement = moveRequirementBlock(state, u, m);
+      if (m.hideWhenUnavailable && requirement) continue;
+      let why = moveReplacementBlock(u, m) || requirement || (usesLeft > 0 ? '' : '次數用完');
+      let ok = !why;
       if (ok && m.lockedUntilTeamSync && !u.open[m.id]) { ok = false; why = '尚未開放（隊伍要先使出拍組招式）'; }
       if (ok && m.lockedUntilOwnMove && !u.open[m.id]) { ok = false; why = '尚未開放（自己要先使出招式）'; }
-      if (ok && m.requiresRaisedStat && u.stages[m.requiresRaisedStat] <= 0) {
+      const requiredStat = m.requiresRaisedStat || (u.open[m.id] ? null : m.opensOnceStatRaised);
+      if (ok && requiredStat && u.stages[requiredStat] <= 0) {
         ok = false;
-        why = `尚未開放（自己的${STAT_ZH[m.requiresRaisedStat]}需要提升）`;
+        why = `尚未開放（自己的${STAT_ZH[requiredStat]}需要提升）`;
       }
-      out.push({ kind: kind === 'trainer' ? 'trainer' : 'move', move: m, ok, why, usesLeft, cost: kind === 'trainer' ? 0 : (u.freeNext ? 0 : m.gauge) });
+      out.push({ kind: kind === 'trainer' ? 'trainer' : 'move', move: m, ok, why, usesLeft, cost: moveGaugeCost(u, m) });
     }
     if (u.sync) out.push({ kind: 'sync', move: u.sync, ok: state.syncCd <= 0, why: state.syncCd > 0 ? `拍組倒數還剩 ${state.syncCd}` : '', cost: 0 });
     if (u.max) out.push({ kind: 'max', move: u.max, ok: !u.maxUsed, why: u.maxUsed ? '這對拍組本場已極巨化' : '', cost: 0 });
@@ -956,6 +1068,12 @@
     else if (action.kind === 'max') move = u.max;
     else move = u.moves.find(m => m.id === action.moveId);
     if (!move) { res.warn.push('找不到這個招式'); res.t1 = state.t; res.events = []; res.after = snapshot(state); return res; }
+    const replacementBlock = moveReplacementBlock(u, move) || moveRequirementBlock(state, u, move);
+    if (replacementBlock) {
+      res.warn.push(replacementBlock);
+      res.t1 = state.t; res.events = []; res.after = snapshot(state);
+      return res;
+    }
     const kind = kindOf(move);
     res.move = move; res.kind = kind;
     const cfg = state.cfg;
@@ -987,12 +1105,13 @@
     if (move.lockedUntilTeamSync && !u.open[move.id]) res.warn.push('這個招式還沒開放（隊伍要先使出拍組招式）');
     if (move.lockedUntilOwnMove && !u.open[move.id]) res.warn.push('這個招式還沒開放（自己要先使出招式）');
 
-    if (move.requiresRaisedStat && u.stages[move.requiresRaisedStat] <= 0) {
-      res.warn.push(`這個招式還沒開放（自己的${STAT_ZH[move.requiresRaisedStat]}需要提升）`);
+    const requiredStat = move.requiresRaisedStat || (u.open[move.id] ? null : move.opensOnceStatRaised);
+    if (requiredStat && u.stages[requiredStat] <= 0) {
+      res.warn.push(`這個招式還沒開放（自己的${STAT_ZH[requiredStat]}需要提升）`);
     }
 
     // 計量槽：等到夠用再出招
-    const cost = kind === 'move' ? (u.freeNext ? 0 : move.gauge || 0) : 0;
+    const cost = moveGaugeCost(u, move);
     if (cost > state.gaugeMax) res.warn.push(`計量槽上限 ${state.gaugeMax} 格，放不出需要 ${cost} 格的招式`);
     if (cost > state.gauge) {
       // 等計量槽期間，對手的計量槽夠了會先出招（對手出招時間不算在「等待」裡）
@@ -1001,15 +1120,16 @@
     if (kind === 'move' && u.freeNext && move.gauge) { u.freeNext = false; note(state, `${u.name}下次計量槽消耗０狀態被用掉`); }
     expireField(state);
     expireStatus(state);
-    state.gauge = Math.max(0, state.gauge - cost);
+    const spentGauge = move.variableGauge ? Math.min(move.variableGauge, Math.max(0, Math.floor(state.gauge - cost))) : 0;
+    state.gauge = Math.max(0, state.gauge - cost - spentGauge);
 
     // 傷害
     const tg = targetsOf(state, move, action, u);
     const n = tg.length;
     const isAttack = move.cat === 'phys' || move.cat === 'spec';
     // 指定沒命中（action.miss）：只有不是必中的寶可夢招式會沒命中，拍組招式和極巨化招式一定命中
-    const missed = !!action.miss && isAttack && kind === 'move' && move.acc > 0;
-    if (isAttack && kind === 'move' && move.acc && move.acc < 100 && !missed) {
+    const missed = !!action.miss && isAttack && kind === 'move' && move.acc > 0 && !u.passives.some(p => p.sureHit);
+    if (isAttack && kind === 'move' && move.acc && move.acc < 100 && !missed && !u.passives.some(p => p.sureHit)) {
       const s = clamp(u.stages.acc, -6, 6);
       const acc = Math.min(100, move.acc * (s >= 0 ? (6 + s) / 6 : 6 / (6 - s)));
       if (acc < 100) res.warn.push(`命中率約 ${Math.round(acc)}%（模擬當作命中）`);
@@ -1022,7 +1142,7 @@
         if (missed) { res.hits.push({ pos, mon: state.enemies[pos].mon, d: { zero: '沒命中', avg: 0, min: 0, max: 0, pCrit: 0, lines: [] }, dealt: 0, overkill: 0 }); continue; }
         const nT = spreadAll ? n : 1;
         const maxNoSpread = kind === 'max' && u.passives.some(p => p.maxHitsAllNoSpread);
-        const d = calcDamage(state, u, move, pos, { nTargets: nT, maxNoSpread });
+        const d = calcDamage(state, u, move, pos, { nTargets: nT, maxNoSpread, spentGauge });
         const e = state.enemies[pos];
         const damage = cfg.damageRoll === 'min' ? d.min : d.avg;
         const dealt = Math.min(e.hp, damage);
@@ -1050,22 +1170,17 @@
     if (isAttack && landed && u.seNext && tg.some(p => state.enemies[p].weak === (move.type))) { u.seNext = false; note(state, `${u.name}下次效果絕佳威力提升用掉`); }
 
     // 招式效果
-    const ctx = { actor: u, kind, move, target: tg[0] || action.target, hitTargets: landed ? hitTargets : [], hit: landed || !isAttack, crit: critHappened && landed, allyTarget: action.allyTarget, notFirst: !!u.firstHitDone[move.id] };
+    const ctx = { actor: u, kind, move, spentGauge, target: tg[0] || action.target, hitTargets: isAttack ? (landed ? hitTargets : []) : tg, hit: landed || !isAttack, crit: critHappened && landed, allyTarget: action.allyTarget, notFirst: !!u.firstHitDone[move.id], notFirstMoveUse: !!u.firstHitDone[move.id] };
     if (move.onUse) applyEffects(state, u, move.onUse, ctx);
     if (move.onHit && landed) applyEffects(state, u, move.onHit, ctx);
     if (move.onFirstHit && landed && !u.firstHitDone[move.id]) applyEffects(state, u, move.onFirstHit, ctx);
     if (move.onCrit && critHappened && landed) applyEffects(state, u, move.onCrit, ctx);
     if (landed || !isAttack) u.firstHitDone[move.id] = true;
-    if (move.uses) {
-      u.uses[move.id] = (u.uses[move.id] || 0) + 1;
-      if (u.uses[move.id] === move.uses && !u.depleted.has(move.id)) {
-        u.depleted.add(move.id);
-        fire(state, u, 'firstDepleteMove', ctx);
-      }
-    }
+    if (move.uses) spendUse(state, u, move, ctx);
     u.casts = u.casts || {}; u.casts[move.id] = (u.casts[move.id] || 0) + 1;
     if (move.lockedUntilTeamSync) u.open[move.id] = false;
     if (kind === 'move' || kind === 'trainer') {
+      u.hasUsedMove = true;
       for (const m of u.moves) if (m.lockedUntilOwnMove) u.open[m.id] = m.id !== move.id;
     }
 
@@ -1084,6 +1199,7 @@
       state.syncBuff += 1;
       note(state, `拍組倒數回到 ${cfg.syncCdStart}，氣魄 → ${state.syncBuff}`);
       if (syncZone) fireZoneTriggers(state, u, move.type);
+      if (first) applyEffects(state, u, move.afterSync, ctx);
       fire(state, u, 'afterSync', { ...ctx, notFirst: !first });
       for (const o of state.units) if (o && o !== u) fire(state, o, 'allyAfterSync', ctx);
       u.firstSyncDone = true;
@@ -1104,6 +1220,7 @@
         fire(state, u, 'afterAttackHit', { ...ctx, notFirst: u.firstAttackHitDone });
         u.firstAttackHitDone = true;
       }
+      state.pokemonMoves = (state.pokemonMoves || 0) + 1;
       fire(state, u, 'afterMove', ctx);
     }
 
@@ -1149,13 +1266,15 @@
     if (fx.stat) {
       if (fx.n < 0 && u.statImmune.has(fx.stat)) return `${u.name}的${STAT_ZH[fx.stat]}不會降低`;
       const before = u.stages[fx.stat];
-      u.stages[fx.stat] = clamp(before + fx.n, -6, 6);
-      return u.stages[fx.stat] === before ? null : `${u.name}${STAT_ZH[fx.stat]}${fx.n > 0 ? '+' : ''}${fx.n}`;
+      const n = fx.n < 0 && u.passives.some(p => p.reverseStatDrop) ? -fx.n : fx.n;
+      u.stages[fx.stat] = clamp(before + n, -6, 6);
+      return u.stages[fx.stat] === before ? null : `${u.name}${STAT_ZH[fx.stat]}${n > 0 ? '+' : ''}${n}`;
     }
     if (fx.status) {
       const k = fx.status;
       const fam = ABNORMAL.includes(k) ? 'abnormal' : 'interference';
-      if (u.immune.has(k) || (k === 'toxic' && u.immune.has('poison'))) return `${u.name}不會陷入${STATUS_ZH[k]}`;
+      const fieldImmune = fam === 'abnormal' && u.passives.some(p => p.abnormalImmuneInTerrain === state.field.terrain?.type && p.abnormalImmuneInTerrain);
+      if (fieldImmune || u.immune.has(k) || (k === 'toxic' && u.immune.has('poison'))) return `${u.name}不會陷入${STATUS_ZH[k]}`;
       if (usLive(u, state.t).includes(k)) return null;
       if (fam === 'abnormal' && usLive(u, state.t).some(x => ABNORMAL.includes(x))) return null;   // 已經有異常狀態就不會再中別的
       if (u.cureFirst.has(fam) && !u.cureUsed[fam]) { u.cureUsed[fam] = true; return `${u.name}陷入${STATUS_ZH[k]}，但馬上解除了`; }
@@ -1359,7 +1478,7 @@
       const message = setWeatherOrTerrain(state, 'weather', { key, ex: false, until: state.t + cfg.fieldSec + bonus + fieldExt(state, 'weather', key) });
       note(state, src + (message || (key === 'sunny' ? '晴天' : '下雨')));
     } else if (type === 'electric' || type === 'grass' || type === 'psychic') {
-      const message = setWeatherOrTerrain(state, 'terrain', { type, ex: false, until: state.t + cfg.fieldSec + bonus });
+      const message = setWeatherOrTerrain(state, 'terrain', { type, ex: false, until: state.t + cfg.fieldSec + bonus + fieldExt(state, 'terrain', type) });
       note(state, src + (message || `${TYPE_ZH[type]}場地`));
     } else {
       return setZone(state, u, type, false, src, bonus);
