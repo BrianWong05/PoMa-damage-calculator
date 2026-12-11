@@ -74,6 +74,7 @@
   background: center / contain no-repeat;
 }
 .awakening-icon::before { background-image: url("data/status/super-awakening.png"); }
+.awakening-icon.is-off::before { background-image: url("data/status/super-awakening-off.png"); }
 
 .move-level-badge {
   width: 1.25rem;

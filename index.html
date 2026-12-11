@@ -710,11 +710,11 @@ function allyCard(R, i) {
   body.push(more(`ally:${i}:build`, '培養', [
     `Lv ${slot.level}・`,
     h('img', { class: 'move-level-badge', src: `data/status/move-level-${moveLevel}.png`, alt: `招式等級 ${moveLevel}` }),
-    slot.sa ? h('span', { class: 'awakening-icon', 'aria-label': `超覺醒 ${slot.sa}`, role: 'img' }, slot.sa) : null,
+    h('span', { class: slot.sa > 0 ? 'awakening-icon' : 'awakening-icon is-off', 'aria-label': slot.sa > 0 ? `超覺醒 ${slot.sa}` : '未超覺醒', role: 'img' }, slot.sa > 0 ? slot.sa : null),
     slot.ex6 ? '・6★EX' : '', slot.exRole ? '・EX 體系' : '',
   ], () => [
     moveLevelPicker(h, `ally-move-level-${i}`, slot.moveLevel, `${SLOT_ZH[i]}・招式等級`, v => { set('moveLevel', v); render(); }),
-    h('div', { class: 'g3' }, n('level', '等級', 1, 200), n('sa', '超覺醒', 0, 5, 'awakening-icon'),
+    h('div', { class: 'g3' }, n('level', '等級', 1, 200), n('sa', '超覺醒', 0, 5, slot.sa > 0 ? 'awakening-icon' : 'awakening-icon is-off'),
       fld('潛力', Object.assign(numIn(`ally:${i}:potential`, `${SLOT_ZH[i]}・潛力`, Math.min(slot.potential || 0, potMax), 0, potMax, v => set('potential', v)), { disabled: !potMax }))),
     h('div', { class: 'line' }, chk(`ally:${i}:ex6`, '6★EX', !!slot.ex6, v => set('ex6', v)), pair.exRole ? chk(`ally:${i}:exRole`, 'EX 體系', !!slot.exRole, v => set('exRole', v)) : null),
     fld('幸運技能', sel(`ally:${i}:lucky`, `${SLOT_ZH[i]}・幸運技能`, typeof slot.lucky === 'string' ? slot.lucky : '', lucky, v => set('lucky', v))),
