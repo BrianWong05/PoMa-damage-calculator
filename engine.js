@@ -213,6 +213,7 @@
     const [potHp, potOther] = (pair.rarity || 5) === 5 ? [5, 2] : [2, 1];
     add({ hp: potHp * potLv, atk: potOther * potLv, def: potOther * potLv, spa: potOther * potLv, spd: potOther * potLv, spe: potOther * potLv });
     if (slot.exRole && exRole) add(EX_ROLE_STATS[exRole] || {});
+    const formFlat = { ...flat };   // 潛力＋EX 體系：超級進化的倍率連這一段一起乘（見 megaStat）
     if (slot.extra) add(slot.extra);
     const gridSel = new Set(slot.grid || []);
     const gridPower = {};        // moveId → 威力加成
@@ -246,7 +247,7 @@
     }
     return {
       idx, pair, slot, role, exRole, name: pair.short || pair.name,
-      base, flat, gridPower, gridLearn,
+      base, flat, formFlat, gridPower, gridLearn,
       moveLevel: slot.moveLevel || 1, sa, gearPct: slot.gearPct || 0, gearSyncPct: slot.gearSyncPct || 0,
       moves, sync: pair.sync, max: pair.max || null, passives,
       stages: { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, acc: 0, eva: 0, crit: 0 },
@@ -831,9 +832,17 @@
 
     function powerFor(isCrit) {
       const b = bucketFor(isCrit);
-      let modifier = move.powerMultiplier || 1;
+      // 形態變化的威力倍率（星晶形態 ×2）算在招式本身的威力上，石盤的「威力+N」之後才加：220×2＋2＝442，不是 (220＋2)×2。
+      // 依據：影片實測（小青（2026）寶3 的星晶形態極彩晶光星群，三個目標都對到個位數）。
+      const formMult = move.powerMultiplier || 1;
+      let modifier = 1;
       const modParts = [];
       if (move.powerMultiplier) modParts.push(`招式威力 ×${move.powerMultiplier}`);
+      // 拍組太晶化後，和太晶屬性（＝拍組的屬性）相同的寶可夢招式威力 ×1.5；太晶招式和拍組招式不變。
+      // 依據：官方更新公告（太晶屬性招式威力提高）、Serebii（1.5 倍）、PoMaTools 與 pasionavi 的太晶形態招式威力。星晶是招式自己的 ×2（teraOverride）。
+      if (unit.tera && (move.group === 'move' || move.group === 'buddy') && move.type === unit.pair.type && move.id !== unit.pair.teraMove?.id) {
+        modifier *= 1.5; modParts.push('太晶屬性招式 ×1.5');
+      }
       if (move.powerBySyncBuff) {
         const mult = 1 + Math.min(10, state.syncBuff) * move.powerBySyncBuff;
         modifier *= mult;
@@ -886,7 +895,7 @@
         if (r) { modifier *= 1 + 0.4 * r; modParts.push(`下次${move.cat === 'phys' ? '物理' : '特殊'}招式威力增強 ${r} 階 ×${(1 + 0.4 * r).toFixed(1)}`); }
       }
       const pct = Math.round(b.add * 100);
-      const p = Math.floor(Math.floor((basePow + gridPow) * (100 + pct) / 100) * Math.round(modifier * 1000) / 1000);
+      const p = Math.floor(Math.floor((basePow * formMult + gridPow) * (100 + pct) / 100) * Math.round(modifier * 1000) / 1000);
       return { p, b, modifier, modParts };
     }
 
@@ -895,11 +904,12 @@
       const sk = isPhys ? 'atk' : 'spa';
       const dk = isPhys ? 'def' : 'spd';
       let rawA = unit.base[sk];
-      if (unit.mega && unit.pair.megaScale) rawA = Math.floor(rawA * unit.pair.megaScale[sk] / 100);
-      if (unit.tera && unit.pair.teraScale) rawA = Math.floor(rawA * unit.pair.teraScale / 100);
+      if (unit.mega && unit.pair.megaScale) rawA = megaStat(unit, sk);
       rawA += unit.flat[sk];
       const themeType = (state.theme && state.theme.byType[fieldType]) || 0;   // 屬性主題技能：只在使出這個屬性的攻擊時加
       rawA += themeType;
+      // teraScale 是被動技能「拍組太晶化中５種能力↑」的倍率：太晶化不改基礎能力值，乘在加總後的數值上（pasionavi：376 → 413.6）
+      if (unit.tera && unit.pair.teraScale) rawA = rawA * unit.pair.teraScale / 100;
       let aStage = unit.stages[sk];
       if (isCrit && aStage < 0) aStage = 0;
       let A = Math.floor(rawA * Math.round(stageMult(aStage, 0, false) * 1000) / 1000);
@@ -931,10 +941,16 @@
         else if (c.cat === 'def') mul(Math.min(1.2, 1.05 + 0.05 * c.level), `${c.name}（${c.level} 對）`);
       }
       // 屬性抵抗
+      // 星晶屬性的攻擊也吃對手的一般屬性抵抗下降；兩種都被降低時加成相加（-3 和 -3 是 +60%＋60%＝×2.2，不是 1.6×1.6）。
+      // 依據：影片實測（小青（2026）對同時 -3／-3 的中間目標是只有星晶 -3 的兩側的 1.375 倍，兩次都對到個位數）。
       const rb = e.rebuff[type] || 0;
-      if (rb < 0) mul(REBUFF_DOWN[-rb], `${TYPE_ZH[type]}屬性抵抗 ${rb}`);
-      else if (rb > 0) mul(REBUFF_UP[rb], `${TYPE_ZH[type]}屬性抵抗 +${rb}`);
-      if (type === 'stellar' && e.rebuff.normal < 0) mul(REBUFF_DOWN[-e.rebuff.normal], `一般屬性抵抗 ${e.rebuff.normal}`);
+      const rbNormal = type === 'stellar' ? Math.min(0, e.rebuff.normal || 0) : 0;
+      if (rb < 0 && rbNormal < 0) mul(REBUFF_DOWN[-rb] + REBUFF_DOWN[-rbNormal] - 1, `星晶屬性抵抗 ${rb}＋一般屬性抵抗 ${rbNormal}`);
+      else if (rb < 0) mul(REBUFF_DOWN[-rb], `${TYPE_ZH[type]}屬性抵抗 ${rb}`);
+      else {
+        if (rb > 0) mul(REBUFF_UP[rb], `${TYPE_ZH[type]}屬性抵抗 +${rb}`);
+        if (rbNormal < 0) mul(REBUFF_DOWN[-rbNormal], `一般屬性抵抗 ${rbNormal}`);
+      }
       if (move.hitCount) mul(move.hitCount, `連續攻擊估算 ${move.hitCount} 次`);
       // 爆擊狀態（只對寶可夢招式）
       if (kind === 'move' && (move.cat === 'phys' ? e.brk.phys : e.brk.spec) > 0) mul(1.5, `${move.cat === 'phys' ? '物理' : '特殊'}招式爆擊狀態`);
@@ -992,10 +1008,18 @@
   // ───────────────────────── 時間 ─────────────────────────
   // 計量槽（全隊共用）每秒回復格數 = 0.1 + (3A + 2B + C) / 22500，A ≥ B ≥ C 是三對拍組「目前」的速度（含速度階段）。
   // 來源：日本 seppin 與台灣巴哈姆特小狐狸兩份獨立的逐格實測，誤差 < 0.2%。場地「計量槽加速」狀態 ×1.5。
+  // 超級進化後的能力值（不含之後才加的 flat）：倍率乘在「等級能力值＋潛力＋EX 體系」上，石盤能力格、裝備、主題技能之後才加。
+  // 依據：PoMaTools 拍組信息頁的 Mega 形態數值和 pasionavi 一致（生彩 Lv140 6★EX 攻擊 (356＋40)×1.2＝475），
+  // PoMaTools 開 EX 體系是 523、點滿攻擊格是 515。遊戲內沒有實測過。
+  function megaStat(u, k) {
+    return Math.floor((u.base[k] + u.formFlat[k]) * u.pair.megaScale[k] / 100) - u.formFlat[k];
+  }
   function unitSpeed(u, t) {
     let raw = u.base.spe;
-    if (u.mega && u.pair.megaScale) raw = Math.floor(raw * u.pair.megaScale.spe / 100);
-    let sp = Math.floor((raw + u.flat.spe) * stageMult(u.stages.spe, 0, true));
+    if (u.mega && u.pair.megaScale) raw = megaStat(u, 'spe');
+    let total = raw + u.flat.spe;
+    if (u.tera && u.pair.teraScale) total = total * u.pair.teraScale / 100;
+    let sp = Math.floor(total * stageMult(u.stages.spe, 0, true));
     if (u.status && u.status.paralysis) sp = Math.floor(sp / 2);
     return sp;
   }
@@ -1179,6 +1203,9 @@
     // 超級進化：在第一次拍組招式之前自動發生，這次拍組招式就吃得到超級進化的能力值
     state.anim = { parts: {}, passives: new Set() };
     if (kind === 'sync' && u.pair.megaScale && !u.mega) { u.mega = true; note(state, `${u.name}超級進化`); addAnim(state, 'mega'); }
+    // beforeSync（小春（2026）的「首次使出拍組招式時拍組太晶化」）：也在拍組招式打出去之前發生。
+    // 遊戲畫面裡對手還沒受傷，太晶化和「拍組太晶化中５種能力↑」的被動就跳出來了。
+    if (kind === 'sync') fire(state, u, 'beforeSync', { actor: u, kind, move, notFirst: u.firstSyncDone });
     // 6★EX 場地型：第一次拍組招式之前，設定和拍組招式同屬性的場地效果（持續時間較長）
     const syncZone = kind === 'sync' && !u.firstSyncDone && hasExRole(u, 'field') && move.type
       && fieldRoleEffect(state, u, move.type);

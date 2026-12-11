@@ -1055,4 +1055,222 @@ t('綁在招式上的「首次使出招式攻擊成功時」石盤：先用別�
   assert.strictEqual(st.field.zone.type, 'dragon');
 });
 
+t('生彩：訓練家招式開放巨顎之水流裂破，暴流之水流噴射減拍２次並在超級進化後 ×1.5，拍後消耗卡洛斯的熱情', () => {
+  const pair = require('../data/pairs/10366000000.js');
+  const st = rosterBattle('10366000000'), u = st.units[0];
+  const ok = id => E.availableActions(st, 0).find(a => a.move.id === id).ok;
+  const jet = pair.moves.find(m => m.id === 6219);
+  const boosted = () => E.calcDamage(st, u, jet, 'center', { forceCrit: false }).lines.some(([, v]) => v.includes('超級大力鱷 ×1.5'));
+  assert(!ok(6218) && !ok(6219));
+  E.act(st, { slot: 0, kind: 'trainer', moveId: 13660, target: 'center' });
+  assert.strictEqual(u.stages.atk, 6);
+  assert(st.field.circles.kalos_phys && ok(6218) && ok(6219));
+  const cd = st.syncCd;
+  E.act(st, { slot: 0, kind: 'move', moveId: 6219, target: 'center' });
+  assert.strictEqual(cd - st.syncCd, 3);   // 行動 1 ＋ 減少 2
+  assert.strictEqual(u.upNext.sync, 5);
+  assert(!boosted());
+  st.syncCd = 0;
+  E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  assert(u.mega && boosted());
+  assert.strictEqual(u.uses[8215], 1);
+  assert.strictEqual(u.upNext.phys, 5);   // 超Ｚ隊的王牌 2＋1、一路過關斬將的實力 2
+  assert(st.enemies.center.brk.phys > 0);
+});
+
+t('小照（２０２６夏季）：自己引發下雨時給全隊物理／特殊增強，蒼海之勇氣填充在下雨時多給一階，拍後消耗文柚果變成下雨', () => {
+  const st = rosterBattle('10291400000'), u = st.units[0];
+  E.act(st, { slot: 0, kind: 'trainer', moveId: 12914, target: 'center' });
+  assert.strictEqual(st.field.weather.key, 'rain');
+  assert.deepStrictEqual([u.upNext.phys, u.upNext.spec, u.stages.crit], [1, 1, 3]);
+  E.act(st, { slot: 0, kind: 'move', moveId: 6209 });
+  assert.deepStrictEqual([u.stages.atk, u.stages.def, u.stages.spa, u.stages.spd], [1, 1, 1, 1]);
+  assert.deepStrictEqual([u.upNext.phys, u.upNext.spec], [2, 2]);
+  st.field.weather = null; st.syncCd = 0;
+  E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  assert.strictEqual(u.uses[18500], 1);
+  assert.strictEqual(st.field.weather.key, 'rain');
+  assert.deepStrictEqual([u.upNext.phys, u.upNext.spec], [3, 3]);
+  st.field.weather = null;
+  E.act(st, { slot: 0, kind: 'move', moveId: 6209 });
+  assert.deepStrictEqual([u.upNext.phys, u.upNext.spec], [3, 3]);   // 沒下雨時不給增強
+});
+
+t('小遙（冠軍）：開場原始回歸（減拍３次、ＥＸ下雨、特攻＋６），根源波動・藍只在ＥＸ下雨開放，下雨時命中加計量槽和拍組招式增強', () => {
+  const st = rosterBattle('10126900000'), u = st.units[0];
+  const ok = () => E.availableActions(st, 0).find(a => a.move.id === 6110).ok;
+  assert(st.field.weather.key === 'rain' && st.field.weather.ex);
+  assert.strictEqual(u.stages.spa, 6);
+  assert.strictEqual(st.syncCd, st.cfg.syncCdStart - 3);
+  assert(ok());
+  // 對照組：同樣在ＥＸ下雨，但拿掉「豐緣的恩惠」
+  const pair = require('../data/pairs/10126900000.js');
+  const bare = Object.assign({}, pair, { passives: pair.passives.filter(p => p.id !== 99022901) });
+  const plain = battle(bare, { team: [{ pairId: pair.id, level: 150, moveLevel: 5 }, null, null], pairs: { [pair.id]: bare },
+    config: { enemyMode: 'actions', enemyEvery: Infinity, foeActs: false, gaugeStart: 6 } });
+  for (const b of [st, plain]) E.act(b, { slot: 0, kind: 'move', moveId: 617, target: 'center' });
+  assert.strictEqual(u.upNext.sync, 1);
+  assert(!plain.units[0].upNext.sync);
+  const gained = st.gauge - plain.gauge;   // 多 1 格，再加上效果動畫那 0.6 秒的自然累積
+  assert(gained >= 1 && gained < 1.2, String(gained));
+  const dry = rosterBattle('10126900000');
+  dry.field.weather = null;
+  E.act(dry, { slot: 0, kind: 'move', moveId: 617, target: 'center' });
+  assert(!dry.units[0].upNext.sync);   // 沒下雨時不發動
+  st.field.weather = { key: 'rain', ex: false, until: Infinity };
+  assert(!ok());
+});
+
+t('超級進化的倍率乘在等級能力值＋潛力＋EX 體系上，石盤能力格之後才加（生彩 Lv140 6★EX：攻擊 475、速度 422）', () => {
+  const pair = require('../data/pairs/10366000000.js');
+  const atkCells = pair.grid.filter(c => c.kind === 'stat' && c.stat === 'atk');
+  assert.strictEqual(atkCells.reduce((n, c) => n + c.value, 0), 40);
+  const megaAtk = extra => {
+    const st = battle(pair, { team: [Object.assign({ pairId: pair.id, level: 140, moveLevel: 5, ex6: true }, extra), null, null], pairs: { [pair.id]: pair } });
+    const u = st.units[0];
+    u.mega = true;
+    const line = E.calcDamage(st, u, pair.sync, 'center', { forceCrit: false }).lines.find(([k]) => k === '攻擊方')[1];
+    return [Number(line.match(/攻擊 (\d+)/)[1]), E.teamSpeed(st)[0]];
+  };
+  assert.deepStrictEqual(megaAtk({}), [475, 422]);                               // (356＋40)×1.2、(312＋40)×1.2
+  assert.strictEqual(megaAtk({ exRole: true })[0], 523);                         // (356＋40＋40)×1.2
+  assert.strictEqual(megaAtk({ grid: atkCells.map(c => c.cell) })[0], 515);      // 475＋40
+});
+
+t('拍組太晶化：太晶屬性的寶可夢招式 ×1.5（太晶招式和拍組招式不變），小春（2026）的５種能力 ×1.1 乘在加總後的能力值上', () => {
+  const pair = require('../data/pairs/10286400000.js');
+  const st = battle(pair, { team: [{ pairId: pair.id, level: 140, moveLevel: 5, ex6: true }, null, null], pairs: { [pair.id]: pair } });
+  const u = st.units[0];
+  const calc = move => E.calcDamage(st, u, move, 'center', { forceCrit: false }).lines;
+  const atk = move => calc(move).find(([k]) => k === '攻擊方')[1].match(/攻擊 ([\d.]+)/)[1];
+  const boosted = move => calc(move).some(([, v]) => v.includes('太晶屬性招式 ×1.5'));
+  const club = pair.moves.find(m => m.id === 904), buddy = pair.moves.find(m => m.id === 6183);
+  assert.strictEqual(atk(club), '376');   // 336＋潛力 40
+  assert(!boosted(club));
+  const speed = E.teamSpeed(st)[0];
+  E.terastallize(st, u);
+  assert.strictEqual(atk(club), '413.6');   // 376×1.1，基礎能力值不變
+  assert.strictEqual(E.teamSpeed(st)[0], Math.floor(speed * 1.1));
+  assert(boosted(club) && boosted(buddy));
+  assert(!boosted(pair.teraMove) && !boosted(pair.sync));
+  assert.strictEqual(calc(club).find(([k]) => k === '最終威力')[1], '274');   // floor(153×1.2)＝183 → ×1.5
+});
+
+t('拍組太晶化：小青（2026）的星晶招式維持招式自己的 ×2，不再乘太晶屬性的 ×1.5', () => {
+  const pair = require('../data/pairs/10287400000.js');
+  const st = rosterBattle('10287400000'), u = st.units[0];
+  E.terastallize(st, u);
+  const lines = E.calcDamage(st, u, E.moveInForm(u, pair.moves.find(m => m.id === 906)), 'center', { forceCrit: false }).lines;
+  assert(lines.some(([, v]) => v.includes('招式威力 ×2')));
+  assert(!lines.some(([, v]) => v.includes('太晶屬性招式')));
+});
+
+t('「首次使出拍組招式時拍組太晶化」：小春（2026）在拍組招式打出去之前太晶化，這一下就吃到 ×1.1；小青（2026）星晶形態的效果打完才生效', () => {
+  const line = (res, key) => res.hits[0].d.lines.find(([k]) => k === key)[1];
+  const pair = require('../data/pairs/10286400000.js');
+  const st = battle(pair, { team: [{ pairId: pair.id, level: 140, moveLevel: 5, ex6: true }, null, null], pairs: { [pair.id]: pair } });
+  st.syncCd = 0;
+  const first = E.act(st, { slot: 0, kind: 'sync', target: 'center' });
+  assert(st.units[0].tera);
+  assert(line(first, '攻擊方').startsWith('攻擊 413.6'));   // (336＋40)×1.1
+
+  const b = rosterBattle('10287400000');
+  b.field.weather = { key: 'rain', ex: false, until: Infinity };
+  b.syncCd = 0;
+  const stellar = E.act(b, { slot: 0, kind: 'sync', target: 'center' });
+  // 遊戲畫面：第一次拍組招式命中時倒數還是 9、場上的天氣場地圖示也還在，所以解除天氣場地、減拍３次、淨空領域都在命中之後
+  assert(!line(stellar, '倍率').includes('領域'));
+  assert(b.units[0].tera && !b.field.weather);
+  assert.strictEqual(b.field.zone.type, 'normal');
+  assert.strictEqual(b.syncCd, b.cfg.syncCdStart - 3);
+});
+
+// 以下兩項用 YouTube 影片（Soldiermega「S5 GvG, C5 Blaine」，小青（2026）Lv200 寶3）的傷害數字校正：每一下都對到個位數
+t('星晶屬性的攻擊：對手的一般屬性抵抗和星晶屬性抵抗都被降低時，加成相加（+60%＋60%＝×2.2），不是相乘', () => {
+  const pair = require('../data/pairs/10287400000.js');
+  const st = rosterBattle('10287400000'), u = st.units[0];
+  E.terastallize(st, u);
+  const mult = () => E.calcDamage(st, u, pair.sync, 'center', { forceCrit: true }).lines.find(([k]) => k === '倍率')[1];
+  st.enemies.center.rebuff = { normal: -3 };
+  assert(mult().includes('一般屬性抵抗 -3 ×1.6'));           // 只有一般：×1.6（影片：中間 116,601＝兩側基準 ×1.6 ×0.90）
+  st.enemies.center.rebuff = { stellar: -3 };
+  assert(mult().includes('星晶屬性抵抗 -3 ×1.6'));
+  st.enemies.center.rebuff = { normal: -3, stellar: -3 };
+  assert(mult().includes('×2.2') && !mult().includes('×1.6'));   // 影片：中間 2,995,278＝兩側基準 2,178,384 ×1.375（＝2.2÷1.6）
+  st.enemies.center.rebuff = { normal: -1, stellar: -2 };
+  assert(mult().includes('×1.8'));                              // +30%＋50%
+});
+
+t('星晶形態的 ×2 算在招式本身的威力上，石盤的「威力+N」之後才加：極彩晶光星群 寶3 是 220×2＋2＝442', () => {
+  const pair = require('../data/pairs/10287400000.js');
+  const cell = pair.grid.find(c => c.name === '極彩晶光星群：威力+2');
+  const st = battle(pair, { team: [{ pairId: pair.id, level: 200, moveLevel: 3, ex6: true, grid: [cell.cell] }, null, null], pairs: { [pair.id]: pair } });
+  const u = st.units[0];
+  u.passives = []; u.upNext.spec = 0;
+  const power = () => E.calcDamage(st, u, E.moveInForm(u, pair.moves.find(m => m.id === 6184)), 'center', { forceCrit: false }).lines.find(([k]) => k === '最終威力')[1];
+  assert.strictEqual(power(), '222');
+  E.terastallize(st, u);
+  u.passives = []; u.upNext.spec = 0;
+  assert.strictEqual(power(), '442');
+});
+
+// 整場重現同一支影片（額外對戰 2、門票 2 張；青木（浴衣）Lv180 寶1、小青（2026）Lv200 寶3、赤紅（1996）Lv200 寶5，都是 6★EX＋EX 體系）。
+// 影片的每個傷害數字＝引擎的「擊中要害最大值 × 亂數（0.90～1.00，每 0.01 一格）」，容許 ±2 的小數誤差。
+// 裝備（同標籤才有效，百分比相加）：淨空領域時招式+3%、對手麻痺時招式+4%、淨空領域時拍組招式+3%、特殊拍組招式+2%、電屬性拍組招式+2%。
+t('影片校正：夏伯額外對戰 2 的 19 個行動，每一下的傷害都和遊戲畫面一致', () => {
+  const ids = ['10304410000', '10287400000', '10365000000'];
+  const pairs = Object.fromEntries(ids.map(id => [id, require(`../data/pairs/${id}.js`)]));
+  const grid = (id, list) => pairs[id].grid.filter(c => list.includes(c.cell % 1000)).map(c => c.cell);
+  const st = E.createBattle({
+    gym: G, leader: 'blaine', round: 5, tickets: 2, pairs, config: { critAssume: 'hit' },
+    team: [
+      { pairId: ids[0], level: 180, moveLevel: 1, ex6: true, exRole: true, lucky: 'headStart1', grid: [], extra: { atk: 60, def: 20, spa: 60, spd: 20 } },
+      { pairId: ids[1], level: 200, moveLevel: 3, ex6: true, exRole: true, lucky: 'critStrike2', extra: { hp: 70, atk: 60, def: 20, spa: 60, spd: 20, spe: 20 },
+        grid: grid(ids[1], [0, 1, 2, 3, 4, 5, 19, 22, 23, 26, 29, 33, 35, 37, 38, 42, 45, 47]) },
+      { pairId: ids[2], level: 200, moveLevel: 5, ex6: true, exRole: true, lucky: 'critStrike2', extra: { hp: 70, spa: 60, spd: 20, spe: 20 },
+        grid: grid(ids[2], [0, 1, 2, 3, 4, 5, 6, 7, 8, 35, 36, 37, 38, 40, 46, 48, 49, 50, 53, 55, 56, 61, 63, 66, 69, 70, 77, 78, 80, 81, 82, 83, 84, 85]) },
+    ],
+  });
+  const gear = [['bracelet', 'bandanna'], ['bracelet', 'bandanna', 'pin'], ['bandanna', 'pin']];
+  const setGear = slot => {
+    const u = st.units[slot], g = gear[slot];
+    const zone = st.field.zone && st.field.zone.type === 'normal';
+    const para = Object.values(st.enemies).some(e => !e.ko && e.status.paralysis && e.status.paralysis.until > st.t);
+    u.gearPct = (g.includes('bandanna') && zone ? 3 : 0) + (g.includes('pin') && para ? 4 : 0);
+    u.gearSyncPct = (g.includes('bracelet') && zone ? 3 : 0) + (g.includes('bandanna') && u.sync.cat === 'spec' ? 2 : 0) + (g.includes('pin') && u.sync.type === 'electric' ? 2 : 0);
+  };
+  // [位置, 招式 id 或 'sync', 影片的 { 目標: [傷害, 亂數, 沒擊中要害?] }, 這一下之後的拍組倒數]
+  const steps = [
+    [1, 19000, null, 1], [0, 19000, null, 0],
+    [0, 'sync', { center: [0] }, 9],
+    [2, 6179, { left: [0], center: [0], right: [0] }, 5],
+    [1, 6184, { center: [22045, 0.96] }, 1],
+    [0, 317, null, 0],
+    [1, 'sync', { left: [146127, 0.97], center: [135593, 0.91, true], right: [140101, 0.93] }, 6],
+    [2, 13650, null, 5], [0, 13043, null, 3],
+    [1, 6184, { left: [77734, 0.96], center: [116601, 0.90], right: [80163, 0.99] }, 2],
+    [1, 12874, null, 1], [0, 6193, null, 0],
+    [2, 'sync', { left: [179187, 0.93], center: [186894, 0.97], right: [184967, 0.96] }, 6],
+    [0, pairs[ids[0]].teraMove.id, { center: [224439, 0.96] }, 5],
+    [1, pairs[ids[1]].teraMove.id, { left: [1745758, 0.90], center: [2533774, 0.95], right: [1900937, 0.98] }, 1],
+    [0, 6193, null, 0],
+    [1, 'sync', { left: [2047681, 0.94], center: [2995278, 1.00], right: [2134816, 0.98] }, 9],
+    [2, 6180, { left: [2901531, 0.97], center: [2692141, 0.90], right: [2841705, 0.95] }, 8],
+    [1, 906, { center: [2088127, 0.90] }, 7],
+  ];
+  steps.forEach(([slot, mv, video, cd], i) => {
+    setGear(slot);
+    const r = E.act(st, mv === 'sync' ? { slot, kind: 'sync', target: 'center' } : { slot, kind: 'move', moveId: mv, target: 'center' });
+    assert.strictEqual(st.syncCd, cd, `第 ${i + 1} 個行動後的拍組倒數`);
+    if (!video) return;
+    assert.strictEqual(r.hits.length, Object.keys(video).length, `第 ${i + 1} 個行動的目標數`);
+    for (const h of r.hits) {
+      const [dmg, roll, noCrit] = video[h.pos];
+      if (!dmg) { assert(h.d.zero, `第 ${i + 1} 個行動應該是 0（規則：未陷入異常／妨害）`); continue; }
+      const max = noCrit ? h.d.noCrit.max : h.d.crit.max;
+      assert(Math.abs(max * roll - dmg) <= 2, `第 ${i + 1} 個行動 ${h.pos}：影片 ${dmg}，引擎 ${max} × ${roll} ＝ ${Math.round(max * roll)}`);
+    }
+  });
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);

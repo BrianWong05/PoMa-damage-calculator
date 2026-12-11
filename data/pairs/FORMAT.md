@@ -36,7 +36,8 @@ All names and descriptions must be the official zh-TW strings from the brybry ls
     { tag: '伽勒爾', atk: 4, spe: 7 },                     // effect 40030001 atk (Attack and Sp. Atk, always), 40040001 spe, 40010001 hp
   ],
   stats: { hp: [7], atk: [7], def: [7], spa: [7], spd: [7], spe: [7] },   // Monster *Values arrays (levels 1,30,45,100,120,140,200)
-  megaScale: { atk: 110, def: 110, spa: 110, spd: 110, spe: 110 },      // only if the pair can mega evolve (MonsterVariation form 1)
+  megaScale: { atk: 110, def: 110, spa: 110, spd: 110, spe: 110 },      // only if the pair can mega evolve (MonsterVariation form 1); multiplies level stat + potential + EX role
+  teraScale: 110,                                                       // only for a passive like 「拍組太晶化中５種能力↑１」 (stats ×1.1 while terastallized); multiplies the summed stat
   moves: [Move, Move, Move, Move],    // in-game slot order
   learnable: [Move, ...],             // ONLY for pairs that learn moves from the grid (Academy pairs): every learnable move
   defaultMoves: [moveId x4],          // ONLY with learnable: the 4 moves to equip by default
@@ -84,6 +85,8 @@ All names and descriptions must be the official zh-TW strings from the brybry ls
 
 Open conditions such as 自己沒有陷入危機時 (not in a pinch) are not modelled (the engine assumes the pair is healthy); mention them in `notes`.
 
+While a pair is terastallized the engine multiplies its Pokémon moves and buddy moves of the pair's `type` (the Tera Type) by 1.5 on its own; the tera move and sync moves are not boosted. Do not put this ×1.5 on the moves. A Stellar form's ×2 is the move's own `teraOverride.powerMultiplier`. The engine applies this form multiplier to the move's own power before the grid's 「威力+N」 is added (220×2＋2, checked against in-game damage).
+
 ## Effect
 
 Every effect may carry `if: Cond` to apply only when the condition holds.
@@ -105,7 +108,7 @@ Every effect may carry `if: Cond` to apply only when the condition holds.
 | `weather` | `key` (sunny rain sandstorm hail), `ex` | |
 | `break` | `who`, `cat` | 物理／特殊招式爆擊狀態 on enemies |
 | `status` | `who`, `kind` (confusion flinch trap poison toxic burn paralysis sleep freeze), `chance` (0..1, omit if 100%) | |
-| `rebuff` | `who` (target/opps), `type`, `n` (negative lowers the enemy's resistance) | 屬性抵抗 |
+| `rebuff` | `who` (target/opps), `type`, `n` (negative lowers the enemy's resistance); a Stellar attack also takes the target's lowered Normal resistance, and the two bonuses add (−3 and −3 = ×2.2) | 屬性抵抗 |
 | `mega` | — | mega evolve the user |
 | `heal` | — | team healed (engine only tracks "HP full") |
 | `note` | `text` | anything else worth showing in the log |
@@ -146,7 +149,7 @@ PowerUp: `{ scope, value, cond, who, cat, type, moveId, perTag, perTagN?, tag, c
 - `cond`: see Cond
 
 Trigger: `{ on, do: [Effect], first, moveId, group, cat, if, requireHit }`
-- `on`: battleStart (首次上場時 / 上場時), afterSync (this pair used its sync move; add `first: true` for 首次使出拍組招式時), allyAfterSync (another pair used a sync move), teamSync (any pair incl. self used a sync move), afterMax (使出拍組極巨化招式後), afterTrainer (this pair's trainer move), allyTrainer (another pair's trainer move), afterAttackHit (this pair's Pokémon move / buddy move hit; 使出招式攻擊成功時), afterMove (any Pokémon move by this pair), selfSetCircle (當自己將我方場地變成任一鬥陣時)
+- `on`: battleStart (首次上場時 / 上場時), afterSync (this pair used its sync move; add `first: true` for 首次使出拍組招式時), beforeSync (before this pair's sync move deals damage, with `first: true`: 小春（2026）'s 首次使出拍組招式時拍組太晶化, so the first sync move already has her tera stat boost; do not put sync-countdown or field effects here, the countdown is reset after the hit), allyAfterSync (another pair used a sync move), teamSync (any pair incl. self used a sync move), afterMax (使出拍組極巨化招式後), afterTrainer (this pair's trainer move), allyTrainer (another pair's trainer move), afterAttackHit (this pair's Pokémon move / buddy move hit; 使出招式攻擊成功時), afterMove (any Pokémon move by this pair), selfSetCircle (當自己將我方場地變成任一鬥陣時)
 - `moveId` / `group` / `cat`: restrict to a specific move (grid passives attached to one move), to buddy moves (`group: 'buddy'` for 同步招式), or to a category
 - Trainer moves and items (`group: 'trainer'` / `'item'`) only fire `afterTrainer`, never `afterMove`: a grid passive attached to one of them (「招式後…」) must use `on: 'afterTrainer'` with its `moveId`.
 - `requireHit` (招式成功時): an attack must hit a target; a status move counts unless it was marked as missed.
