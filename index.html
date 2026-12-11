@@ -121,6 +121,7 @@ input.inp::-webkit-outer-spin-button, input.inp::-webkit-inner-spin-button { mar
 .rowc .lab small.is-hint { color: var(--color-muted); }
 .foe-fields > .fld:has(> .status-options) { grid-column: 1 / -1; }
 .status-options { display: flex; flex-wrap: wrap; gap: var(--space-3xs); }
+.foe-fields > .crit-options { grid-column: 1 / -1; flex-wrap: nowrap; align-items: flex-start; }
 .btn.status-btn { gap: var(--space-3xs); padding-inline: var(--space-2xs); border-radius: var(--radius-row); font-size: var(--text-sm); white-space: normal; }
 .status-btn .ex-mark { color: var(--color-accent); font-size: var(--text-2xs); font-weight: 700; }
 .field-picker { grid-column: 1 / -1; }
@@ -841,9 +842,9 @@ function actionFoeStatus(R, s, idx, p) {
         control('spd', '特防階段', before.spd, stages(-6, 6)),
         ...R.profile.types.map(t => control(t, E.TYPE_ZH[t] + '抵抗', before.rebuff[t] || 0, stages(-3, 3), 'rebuff'))];
     } else if (group === 'break') {
-      fields = [
+      fields = [h('div', { class: 'status-options crit-options', role: 'group', 'aria-label': `${name}・爆擊狀態` },
         flag('brkPhys', '物理爆擊狀態', before.brkPhys),
-        flag('brkSpec', '特殊爆擊狀態', before.brkSpec)];
+        flag('brkSpec', '特殊爆擊狀態', before.brkSpec))];
     } else {
       const inherited = before.status.find(k => M.AILMENTS.includes(k));
       fields = [
