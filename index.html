@@ -1054,8 +1054,14 @@ function actRow(R, s, idx) {
         h('button', { type: 'button', class: 'btn is-icon', 'aria-label': `第 ${idx + 1} 筆往下移`, disabled: idx === S.actions.length - 1, 'data-fk': `act:${a.id}:down`, onclick: () => { S.actions.splice(idx + 1, 0, S.actions.splice(idx, 1)[0]); render(); } }, '↓'))),
     more(`act:${a.id}`, '算式與經過', s.events.length ? `${s.events.length} 個變化` : '', () => [
       s.events.length ? h('ul', { class: 'evs' }, s.events.map(t => h('li', null, t))) : h('p', { class: 'note' }, '這一筆沒有造成其他變化。'),
-      lead ? [h('p', { class: 'bd-t' }, `打${POS_ZH[lead]}的${R.foes[lead].mon}：`, h('span', { class: 'num' }, s.hits[lead].zero ? s.hits[lead].zero : `${fmt(s.hits[lead].min)}–${fmt(s.hits[lead].max)}`)),
-        h('dl', { class: 'bd' }, s.hits[lead].lines.map(([k, t]) => [h('dt', null, k), h('dd', null, t)]))] : null,
+      hitPos.map(p => {
+        const hit = s.hits[p];
+        return h('p', { class: 'bd-t' }, `打${POS_ZH[p]}的${R.foes[p].mon}：`,
+          h('span', { class: 'num' }, hit.zero || `${fmt(hit.min)}–${fmt(hit.max)}`));
+      }),
+      hitPos.length > 1 ? h('p', { class: 'bd-t' }, `${POS_ZH[lead]} ${R.foes[lead].mon}的傷害算式`) : null,
+      lead ? h('dl', { class: 'bd', 'aria-label': `${POS_ZH[lead]} ${R.foes[lead].mon}的傷害算式` },
+        s.hits[lead].lines.map(([k, t]) => [h('dt', null, k), h('dd', null, t)])) : null,
     ]));
 }
 
