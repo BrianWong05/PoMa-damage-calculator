@@ -10,6 +10,7 @@
     "weak": "water",
     "role": "support",
     "rarity": 5,
+    "category": "masterEx",
     "exRole": "sprint",
     "tags": [
       "岩石",

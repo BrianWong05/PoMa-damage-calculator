@@ -36,6 +36,9 @@ window.PairPicker = (() => {
   const tag = (h, folder, file, name) => h('img', { src: `data/${folder}/${file}.png`, alt: name, title: name });
   const roleIcon = (h, role, name) => tag(h, 'roles', roleKey(role), name);
   const exRoleIcon = (h, role, name) => tag(h, 'ex-roles', roleKey(role), `EX 體系：${name}`);
+  // 拍組分類（PAIR.category），名稱和順序照 PoMaTools 的「拍組分類」篩選
+  const CATEGORY_ZH = { regular: '普池', pokefair: '群星', seasonal: '季節', special: '特別服裝', variety: '繁星', mix: '繽紛',
+    pokefairEx: 'EX群星', gym: '道館', bpMaster: 'BP大師', masterEx: 'EX大師', academy: '學院', arcsuit: '阿爾', master: '大師' };
 
   function pairPicker(h, { fk, position, team, slot, pairs, types, roles, onSelect }) {
     const selected = pairs[team[slot]?.pairId];
@@ -71,11 +74,11 @@ window.PairPicker = (() => {
           state ? h('small', null, state) : null);
         return { button, pair, terms: [trainer, pokemon, type, role].join(' ').normalize('NFKC').toLowerCase() };
       });
-      // 篩選：同一列內多選為「或」，屬性與體系之間為「且」；沒有拍組的選項停用
+      // 篩選：同一列內多選為「或」，屬性、體系與分類之間為「且」；沒有拍組的選項停用
       // 體系不分物理／特殊：攻擊型（物理）和攻擊型（特殊）合併成「攻擊型」
-      const facet = { type: pair => pair.type, role: pair => roleKey(pair.role) };
-      const picked = { type: new Set(), role: new Set() };
-      const chips = (label, key, values, text) => h('div', { class: 'pair-filter', role: 'group', 'aria-label': `依${label}篩選` },
+      const facet = { type: pair => pair.type, role: pair => roleKey(pair.role), category: pair => pair.category };
+      const picked = { type: new Set(), role: new Set(), category: new Set() };
+      const chips = (label, key, values, text) => h('div', { class: key === 'category' ? 'pair-filter pair-filter-text' : 'pair-filter', role: 'group', 'aria-label': `依${label}篩選` },
         h('span', null, label),
         values.map(value => {
           const chip = h('button', { type: 'button', class: 'pair-chip', 'aria-pressed': 'false', title: text(value), 'aria-label': text(value),
@@ -84,7 +87,7 @@ window.PairPicker = (() => {
             if (on) picked[key].add(value);
             chip.setAttribute('aria-pressed', String(on));
             filter();
-          } }, h('img', { src: `data/${key}s/${value}.png`, alt: '' }));
+          } }, key === 'category' ? text(value) : h('img', { src: `data/${key}s/${value}.png`, alt: '' }));
           return chip;
         }));
       const status = h('p', { role: 'status' });
@@ -96,6 +99,7 @@ window.PairPicker = (() => {
           h('button', { type: 'button', class: 'btn', onclick: () => dialog.close() }, '關閉')),
         h('div', { class: 'pair-body' }, search, chips('屬性', 'type', Object.keys(types), type => types[type]),
           chips('體系', 'role', [...new Set(Object.keys(roles).map(roleKey))], role => role === 'strike' ? '攻擊型' : roles[role]),
+          chips('分類', 'category', Object.keys(CATEGORY_ZH), category => CATEGORY_ZH[category]),
           grid,
           h('div', { class: 'pair-foot' }, status, h('button', { type: 'button', class: 'btn',
             'aria-pressed': String(!selected), onclick: () => choose('') }, '設為空位'))));
@@ -108,7 +112,8 @@ window.PairPicker = (() => {
         for (const { button, pair, terms } of cards) {
           button.hidden = !terms.includes(query)
             || (picked.type.size > 0 && !picked.type.has(facet.type(pair)))
-            || (picked.role.size > 0 && !picked.role.has(facet.role(pair)));
+            || (picked.role.size > 0 && !picked.role.has(facet.role(pair)))
+            || (picked.category.size > 0 && !picked.category.has(facet.category(pair)));
           if (!button.hidden) matches++;
         }
         status.textContent = matches ? `${matches} 個拍組` : '找不到符合的拍組';

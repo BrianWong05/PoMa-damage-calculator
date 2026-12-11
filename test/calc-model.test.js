@@ -44,6 +44,15 @@ t('主題技能：每個拍組的每個主題標籤都有填數值', () => {
   }
 });
 
+t('拍組分類：每個拍組都有填，而且是選單認得的分類', () => {
+  const fs = require('fs'), dir = path.join(root, 'data', 'pairs');
+  const known = ['regular', 'pokefair', 'seasonal', 'special', 'variety', 'mix', 'pokefairEx', 'gym', 'bpMaster', 'masterEx', 'academy', 'arcsuit', 'master'];
+  for (const f of fs.readdirSync(dir).filter(n => n.endsWith('.js'))) {
+    const pair = require(path.join(dir, f));
+    assert.ok(known.includes(pair.category), `${pair.name} 的 category 是 ${pair.category}`);
+  }
+});
+
 t('actionsOf：列出招式和拍組招式，攻擊招式有標記', () => {
   const acts = M.actionsOf(M.run(ctx()).units[1]);
   const cross = acts.find(a => a.key === CROSS), sync = acts.find(a => a.key === 'sync');

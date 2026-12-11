@@ -15,12 +15,31 @@
 
 在 `PAIR.id` 下方加入字串型別的 `releaseDate`，例如 `"releaseDate": "2026-11-12"`。
 
-1. 填屬性、弱點、體系、EX 體系和初始星數。從 `Monster` 填六項能力值，每項依 Lv.1／30／45／100／120／140／200 的順序填七筆。
+1. 填屬性、弱點、體系、EX 體系和初始星數，再填拍組分類 `category`，做法見下面的「拍組分類」。從 `Monster` 填六項能力值，每項依 Lv.1／30／45／100／120／140／200 的順序填七筆。
 2. 填主題技能，做法見下面的「主題技能」。`tags` 和 `themeSkills` 兩項都要填，少了 `themeSkills` 這組拍組就不會給隊伍任何主題加成。
 3. 依遊戲欄位順序填招式，再填拍組招式，以及適用的極巨化招式。威力填招式等級 1 的原始值。核對招式分類、目標、計量槽、次數和觸發時機。
 4. 填被動、超覺醒被動及適用的專屬幸運技能。用 `PassiveSkillChild` 等原始表核對數值，再用引擎現有的條件與效果表示。引擎尚未涵蓋的規則記進 `notes`。
 5. 從 `AbilityPanel` 取每個 `cellId` 的最高版本，補齊座標、能量、寶數門檻和效果。專屬於某招的石盤被動要加上對應的 `moveId`。匯入會用陣列索引對應格子，因此要用已知石盤配置核對 `grid` 順序，收錄後維持既有格子的索引穩定。
 6. 有特殊機制時參照對應範例，例如[阿爾套裝可爾妮＆路卡利歐](10012900000.js)的超級進化、[小勝（學院）＆武道熊師](10242410001.js)的石盤習得招式和預設招式。若有道館計時實測，可補 `anim` 或 `animTotal`。
+
+### 拍組分類
+
+分類名稱和範圍照 PoMaTools 的「拍組分類」篩選。依 `Trainer` 的 `exclusivity` 和 `scoutMethod` 判斷：
+
+| `exclusivity` | 再看 | `category` | 顯示 |
+|---|---|---|---|
+| 1 | `scoutMethod` 4 | `gym` | 道館 |
+| 1 | `scoutMethod` 5 | `academy` | 學院 |
+| 1 | 用對戰點數換的★5拍組（對戰點數拍組召喚券Ｓ、每月對戰點數挑戰） | `bpMaster` | BP大師 |
+| 1 | 其他，包括劇情和活動送的拍組 | `regular` | 普池 |
+| 2 | 出現在哪種拍組搜尋（見下） | `pokefair`／`master`／`arcsuit` | 群星／大師／阿爾 |
+| 3 | | `seasonal` | 季節 |
+| 4 | | `special` | 特別服裝 |
+| 5 | | `variety` | 繁星 |
+| 6 | | `mix` | 繽紛 |
+| 7 | 出現在哪種拍組搜尋（見下） | `pokefairEx`／`masterEx` | EX群星／EX大師 |
+
+「出現在哪種拍組搜尋」：用 `ScoutPickup` 找出把這組拍組列為精選的 `scoutId`，再看 `Scout` 的 `includePairTypes`。去掉 `PokeFair` 後只剩一種的那些搜尋，就決定分類：`MasterFair` 是 `master`、`ArcSuit` 是 `arcsuit`、`EXMasterFair` 是 `masterEx`、`EXPokeFair` 是 `pokefairEx`；只有 `PokeFair` 的是 `pokefair`。同時列了好幾種的大型搜尋不算。結果可以和 PoMaTools 的 `sync_meta_list.json` 裡 `meta.exclusivity` 核對（1 普池、2 群星、3 季節、4 特別服裝、5 繁星、6 繽紛、7 EX群星、994 BP大師、996 EX大師、997 學院、998 阿爾、999 大師）。
 
 ### 主題技能
 

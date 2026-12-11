@@ -10,6 +10,7 @@
     "weak": "ground",
     "role": "tech",
     "rarity": 5,
+    "category": "masterEx",
     "exRole": "support",
     "tags": [
       "電",

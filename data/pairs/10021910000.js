@@ -10,6 +10,7 @@
     "weak": "rock",
     "role": "multi",
     "rarity": 5,
+    "category": "arcsuit",
     "exRole": "strikeS",
     "tags": [
       "飛行",

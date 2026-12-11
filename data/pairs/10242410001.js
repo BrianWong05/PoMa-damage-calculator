@@ -10,6 +10,7 @@
     "weak": "flying",
     "role": "strikeP",
     "rarity": 5,
+    "category": "academy",
     "exRole": "support",
     "tags": [
       "水",

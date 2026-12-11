@@ -29,6 +29,7 @@ All names and descriptions must be the official zh-TW strings from the brybry ls
   type: 'fighting', weak: 'fairy',    // type keys: normal fire water electric grass ice fighting poison ground flying psychic bug rock ghost dragon dark steel fairy (game ids 1..18 in that order)
   role: 'sprint', exRole: 'field',    // role ids 0..6 = strikeP strikeS support tech sprint field multi; exRole null if none
   rarity: 5,                          // natural star rating (Trainer.rarity: 3, 4 or 5); decides the potential (潛力) stat per level before 6★EX
+  category: 'pokefairEx',             // 拍組分類, one of regular pokefair seasonal special variety mix pokefairEx gym bpMaster masterEx academy arcsuit master (labels in pair-picker.js); how to derive it: ADDING-A-PAIR.md
   tags: ['格鬥', '伽勒爾', ...],       // theme-skill tags (TeamSkill propNum 1 → lsd team_skill_tag), used for circles and "per extra pair with tag X" effects
   themeSkills: [                      // one per tag, same order as tags: this pair's own theme-skill values at level 4 (Trainer.teamSkill1Id..5Id → TeamSkillEffect → TeamSkillGrowth level 4)
     { tag: '格鬥', type: 'fighting', atk: 24, spe: 24 },   // effect 4002xxxx: atk = Attack and Sp. Atk, only for attacks of `type` (last two digits = type id)

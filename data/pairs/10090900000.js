@@ -10,6 +10,7 @@
     "weak": "ghost",
     "role": "multi",
     "rarity": 5,
+    "category": "arcsuit",
     "exRole": "support",
     "tags": [
       "鋼",

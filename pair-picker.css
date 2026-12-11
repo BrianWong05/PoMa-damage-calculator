@@ -16,6 +16,11 @@
 .pair-chip[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent); }
 .pair-chip:disabled { cursor: not-allowed; background: var(--color-paper); }
 .pair-chip:disabled img { opacity: .3; }
+/* 分類用文字而不是圖示 */
+.pair-filter-text { grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); }
+.pair-filter-text .pair-chip { padding-inline: var(--space-3xs); color: var(--color-ink); font-size: var(--text-sm); }
+.pair-filter-text .pair-chip[aria-pressed="true"] { color: var(--color-accent-ink); }
+.pair-filter-text .pair-chip:disabled { color: var(--color-muted); opacity: .5; }
 .pair-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: var(--space-2xs); }
 .pair-option { min-width: 0; display: grid; justify-items: center; align-content: start; gap: var(--space-3xs); padding: var(--space-2xs); border: 1px solid var(--color-rule); border-radius: var(--radius-row); background: var(--color-card); cursor: pointer; text-align: center; }
 .pair-option[hidden] { display: none; }
@@ -36,7 +41,7 @@
 /* 視窗夠寬又夠高時（手機卡片區太窄，維持整個視窗捲動），標題、搜尋、篩選和底部固定，只有卡片格捲動；高度固定，篩選時視窗不會跳動 */
 @media (min-width: 48rem) and (min-height: 42rem) {
   .pair-dialog[open] { display: flex; flex-direction: column; height: calc(100dvh - 2rem); overflow: hidden; }
-  .pair-body { flex: 1; min-height: 0; grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+  .pair-body { flex: 1; min-height: 0; grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; }
   .pair-grid { align-content: start; overflow-y: auto; overscroll-behavior: contain; margin: -3px; padding: 3px; }
 }
 .pair-head h2 { margin: 0; }

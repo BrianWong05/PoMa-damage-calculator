@@ -10,6 +10,7 @@
     "weak": "ice",
     "role": "multi",
     "rarity": 5,
+    "category": "arcsuit",
     "exRole": "strikeP",
     "tags": [
       "地面",

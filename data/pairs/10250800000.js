@@ -10,6 +10,7 @@
     "weak": "fairy",
     "role": "sprint",
     "rarity": 5,
+    "category": "pokefairEx",
     "exRole": "field",
     "tags": [
       "格鬥",

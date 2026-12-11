@@ -10,6 +10,7 @@
     "weak": "fighting",
     "role": "multi",
     "rarity": 5,
+    "category": "arcsuit",
     "exRole": "tech",
     "tags": [
       "惡",

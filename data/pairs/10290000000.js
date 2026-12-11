@@ -10,6 +10,7 @@
     "weak": "flying",
     "role": "sprint",
     "rarity": 5,
+    "category": "pokefair",
     "exRole": "strikeP",
     "tags": [
       "格鬥",
