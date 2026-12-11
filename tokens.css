@@ -90,6 +90,11 @@
   object-fit: contain;
 }
 
+.label-with-icon img.potential-icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
 .level-options {
   display: flex;
   gap: var(--space-4xs);
