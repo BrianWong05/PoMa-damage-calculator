@@ -295,7 +295,7 @@ const DATA = ['leader', 'round', 'tickets', 'cheer', 'ruleSet', 'rules', 'seMode
 const readJSON = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
 const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const arr = v => (Array.isArray(v) ? v : []);
-const blankSlot = id => ({ pairId: id, level: 200, moveLevel: 5, sa: 0, ex6: false, exRole: false, potential: 0, lucky: '', gearPct: 0, gearSyncPct: 0, grid: [], extra: {}, moves: [] });
+const blankSlot = id => ({ pairId: id, level: 200, moveLevel: 5, sa: 0, ex6: true, exRole: !!PAIRS[id]?.exRole, potential: 0, lucky: '', gearPct: 0, gearSyncPct: 0, grid: [], extra: {}, moves: [] });
 const blankFoes = () => Object.fromEntries(POS.map(p => [p, { rebuff: {} }]));
 const RULE_ORDER = ['S', 'N', 'P', 'A', 'E', 'B', 'C'];   // 特殊規則在選單裡的順序（引擎 RULE_ZH 的代碼）
 
