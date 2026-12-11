@@ -138,6 +138,7 @@ PowerUp: `{ scope, value, cond, who, cat, type, moveId, perTag, perTagN?, tag, c
 - per-stage scaling: `perStage: 0.05, stat: 'atk', cap: 0.3` (own raised stages) or `target: 'enemy'` to count the target's lowered stages
 - `scope`: move (Pokémon moves incl. buddy moves), sync, max, all (moves+sync+max, i.e. text says 攻擊), moveAndSync, syncAndMax
 - `value`: fraction, e.g. 0.3 for +30%. Generic ranked passives are rank × 10% (Super Powered 3 = 0.3).
+- A passive that says 「威力變成Ｎ倍」 is `value: N − 1` in this additive bucket (３倍 = `value: 2`, with `moveId` when it names a move), not a move `powerMultiplier`.
 - `who`: self (default), allies (bonus applies to every team member's attacks), otherAllies
 - `cat` / `type` / `moveId`: optional filters
 - per-tag team passives: `perTag: 0.1, tag: '格鬥', cap: 0.3` → value + 0.1 × (tag count − 1), capped

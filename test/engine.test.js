@@ -883,6 +883,28 @@ t('小銀（冠軍）：石盤「登場時場地變成城都鬥陣（物理）�
   assert(gridBattle('10133900000', [1800103046]).field.circles.johto_phys);
 });
 
+t('小銀（冠軍）：沙暴時「破壞的本能」+50%（招式與拍組招式）、「紅髮的叛逆心」+20%（招式）', () => {
+  const pair = require('../data/pairs/10133900000.js');
+  const st = rosterBattle('10133900000');
+  const has = (move, text) => E.calcDamage(st, st.units[0], move, 'center', { forceCrit: false }).lines.some(([, v]) => v.includes(text));
+  const move = pair.moves.find(m => m.id === 444);
+  assert.strictEqual(st.field.weather.key, 'sandstorm');
+  assert(has(move, '破壞的本能 +50%') && has(move, '紅髮的叛逆心 +20%'));
+  assert(has(pair.sync, '破壞的本能 +50%') && !has(pair.sync, '紅髮的叛逆心'));
+  st.field.weather = null;
+  assert(!has(move, '破壞的本能') && !has(move, '紅髮的叛逆心'));
+});
+
+t('「威力變成Ｎ倍」的被動技能以 +(Ｎ−1)×100% 計入加算：葉子猛撲 +200%、鬥也（冠軍）冰凍光束 +100%', () => {
+  for (const [id, moveId, text] of [['10017000003', 641, '威力超級猛烈的毒針 +200%'], ['10020900000', 58, '極低溫冷氣 +100%']]) {
+    const pair = require(`../data/pairs/${id}.js`);
+    const st = rosterBattle(id);
+    const lines = E.calcDamage(st, st.units[0], pair.moves.find(m => m.id === moveId), 'center', { forceCrit: false }).lines;
+    assert(lines.some(([, v]) => v.includes(text)), id);
+    assert(!lines.some(([, v]) => v.includes('招式威力 ×')), id);
+  }
+});
+
 t('共熙：石盤「鬥陣時寶可夢／拍組招式↑Ｇ２」也會提高寶可夢招式', () => {
   const dmg = cells => {
     const st = gridBattle('10368000000', cells), u = st.units[0];

@@ -122,8 +122,7 @@
             "kind": "freeze",
             "chance": 0.1
           }
-        ],
-        "powerMultiplier": 2
+        ]
       },
       {
         "id": 568,
@@ -300,7 +299,15 @@
               }
             ]
           }
-        ]
+        ],
+        "power": [
+          {
+            "scope": "move",
+            "moveId": 58,
+            "value": 1
+          }
+        ],
+        "notes": "冰凍光束兩倍威力以 +100% 計入加算（pasionavi 與 PoMaTools 對同類「Ｎ倍」技能都這樣算）。"
       },
       {
         "id": 17086209,
