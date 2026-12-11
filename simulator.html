@@ -316,6 +316,7 @@ details .inner { padding: 8px 10px; display: grid; gap: 6px; font-size: 13px; ma
 </main>
 
 <script src="engine.js" charset="utf-8"></script>
+<script src="move-level-picker.js"></script>
 <script src="data/gym5.js" charset="utf-8"></script>
 <script src="data/pairs/10250800000.js" charset="utf-8"></script>
 <script src="data/pairs/10012900000.js" charset="utf-8"></script>
@@ -521,8 +522,8 @@ function slotCard(slot, i) {
   const num = (k, label, min, max, icon) => h('label', { class: 'f' }, h('span', { class: icon }, label), h('input', { type: 'number', min, max, step: 1, value: slot[k] ?? '', onchange: e => { if (e.target.value === '') { render(); return; } set(k, Math.max(min, Math.min(max, Number(e.target.value)))); } }));
   card.append(h('div', { class: 'row' },
     h('span', { class: 'chip' }, E.TYPE_ZH[pair.type] || '—'), h('span', { class: 'chip' }, E.ROLE_ZH[pair.role] || ''), pair.exRole ? h('span', { class: 'chip' }, 'EX：' + E.ROLE_ZH[pair.exRole]) : null));
-  card.append(h('div', { class: 'row' },
-    num('level', '等級', 1, 200), num('moveLevel', '招式等級', 1, 5, 'move-level-icon'), num('sa', '超覺醒', 0, 5, 'awakening-icon'), num('potential', '潛力', 0, 20), num('gearPct', '招式裝備加成 %', 0, 60), num('gearSyncPct', '拍組招式裝備加成 %', 0, 60)));
+  card.append(moveLevelPicker(h, `sim-move-level-${i}`, slot.moveLevel, `${SLOT_ZH[i]}・招式等級`, v => set('moveLevel', v)), h('div', { class: 'row' },
+    num('level', '等級', 1, 200), num('sa', '超覺醒', 0, 5, 'awakening-icon'), num('potential', '潛力', 0, 20), num('gearPct', '招式裝備加成 %', 0, 60), num('gearSyncPct', '拍組招式裝備加成 %', 0, 60)));
   card.append(h('div', { class: 'row' },
     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: slot.ex6, onchange: e => set('ex6', e.target.checked) }), '6★EX'),
     pair.exRole ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: slot.exRole, onchange: e => set('exRole', e.target.checked) }), 'EX體系已解放') : null));
