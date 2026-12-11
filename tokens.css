@@ -95,6 +95,22 @@
   height: 2.5rem;
 }
 
+.build-fields {
+  align-items: end;
+}
+
+.build-fields .fld > span:first-child {
+  display: flex;
+  align-items: center;
+  min-height: 2.5rem;
+}
+
+.build-fields input,
+.build-fields select {
+  box-sizing: border-box;
+  height: var(--ctl-h);
+}
+
 .level-options {
   display: flex;
   gap: var(--space-4xs);
