@@ -937,6 +937,17 @@ t('珠貝（2025週年慶）：石盤「首次使出」的次數回復，第一�
   assert.strictEqual(uses(), before - 1);
 });
 
+t('星晶屬性招式吃一般領域的加成，算式裡寫的是一般領域（遊戲裡沒有星晶領域）', () => {
+  const pair = require('../data/pairs/10287400000.js');
+  const st = rosterBattle('10287400000');
+  E.terastallize(st, st.units[0]);
+  const move = E.moveInForm(st.units[0], pair.moves[0]);
+  assert.strictEqual(move.type, 'stellar');
+  const lines = E.calcDamage(st, st.units[0], move, 'center', { forceCrit: false }).lines;
+  assert(lines.some(([, v]) => v.includes('一般領域 ×1.5')));
+  assert(!lines.some(([, v]) => v.includes('星晶領域')));
+});
+
 t('共熙：石盤「鬥陣時寶可夢／拍組招式↑Ｇ２」也會提高寶可夢招式', () => {
   const dmg = cells => {
     const st = gridBattle('10368000000', cells), u = st.units[0];

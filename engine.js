@@ -918,7 +918,7 @@
       if (kind !== 'trainer') mul(1 + 0.5 * state.syncBuff, `氣魄 ${state.syncBuff}`);
       // 天氣／場地／領域
       const f = state.field;
-      if (f.zone && f.zone.type === fieldType) mul(f.zone.ex ? 3 : 1.5, `${f.zone.ex ? 'ＥＸ' : ''}${TYPE_ZH[type]}領域`);
+      if (f.zone && f.zone.type === fieldType) mul(f.zone.ex ? 3 : 1.5, `${f.zone.ex ? 'ＥＸ' : ''}${TYPE_ZH[f.zone.type]}領域`);
       if (f.weather && ((f.weather.key === 'sunny' && type === 'fire') || (f.weather.key === 'rain' && type === 'water'))) mul(f.weather.ex ? 3 : 1.5, '天氣');
       if (f.terrain && f.terrain.type === type) mul(f.terrain.ex ? 3 : 1.5, '場地');
       // 鬥陣（招式和拍組招式，不含極巨化招式）
