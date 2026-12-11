@@ -517,7 +517,7 @@ t('凰檗：拳頭領域觸發減拍與回復、太晶全體降特防、超覺�
   act(19570);
   assert.strictEqual(st.syncCd, cdBeforeWish - 2);
   assert.strictEqual(st.field.zone.type, 'fighting');
-  assert.strictEqual(st.units[0].upNext.spec, 3);
+  assert.strictEqual(st.units[0].upNext.spec, 4); // 向著夕陽 1 ＋ 來做體操吧 1（我方包含自己）＋ 石盤 2
   act(6245);
   assert.strictEqual(buddy().usesLeft, 0);
   act(2, 1);
@@ -533,7 +533,7 @@ t('凰檗：拳頭領域觸發減拍與回復、太晶全體降特防、超覺�
   st.syncCd = 0;
   E.act(st, { slot: 0, kind: 'sync', target: 'center' });
   assert.strictEqual(st.syncCd, st.cfg.syncCdStart - 2);
-  assert.strictEqual(st.units[0].upNext.spec, 5);
+  assert.strictEqual(st.units[0].upNext.spec, 6);
 });
 
 // 主題技能：用真的拍組資料，隊伍是彩豆（制服）＋阿爾套裝可爾妮＋小勝（學院）
@@ -808,9 +808,10 @@ t('亞莎（工作服）：太晶爆發・赤銅氣魄未提升時前兩次威�
   assert(u.freeNext);
 });
 
-t('小銀（冠軍）：寶可夢招式計量槽消耗少一格', () => {
+t('小銀（冠軍）：攻擊招式計量槽消耗少一格，變化招式「城都的熱情」不減', () => {
   const st = rosterBattle('10133900000');
   assert.strictEqual(E.availableActions(st, 0).find(a => a.move.id === 444).cost, 2);
+  assert.strictEqual(E.availableActions(st, 0).find(a => a.move.id === 8203).cost, 2);
 });
 
 t('小悠（冠軍）：原始回歸開場 EX 晴天，斷崖之劍・紅在 EX 晴天降防並下次不耗計量槽', () => {

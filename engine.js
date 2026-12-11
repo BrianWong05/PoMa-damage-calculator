@@ -1082,7 +1082,8 @@
 
   function moveGaugeCost(unit, move) {
     if (kindOf(move) !== 'move' || unit.freeNext || unit.chargingMove === move.id) return 0;
-    const passiveCut = unit.passives.reduce((n, p) => n + (p.gaugeCostDown || 0), 0);
+    // 變化招式不減：小銀（冠軍）的「城都的熱情」在遊戲裡仍是 2 格
+    const passiveCut = move.cat === 'status' ? 0 : unit.passives.reduce((n, p) => n + (p.gaugeCostDown || 0), 0);
     return Math.max(0, (move.gauge || 0) - (unit.mega ? move.megaGaugeReduction || 0 : 0) - passiveCut);
   }
 

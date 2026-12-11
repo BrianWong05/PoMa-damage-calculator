@@ -127,7 +127,7 @@ Scaled amount: an effect may use `scale: <source>, cap, sign, mul` instead of `n
   gaugeAccel: [{ n: 2, cond: { k: 'zone', type: 'fighting' } }],   // "…時招式計量槽加速Ｎ": gauge × [1 + ΣN×25% / team size] while cond holds
   critStage: [{ scope: 'sync', n: 1 }],   // "使出拍組招式攻擊時，容易擊中要害" = +1 crit stage for that scope (optional moveId, cond)
   targetsAllScope: 'moveAndSync',   // 「攻擊對象會變成全體」：這個範圍內原本打單體的攻擊改打全體，威力不分攤
-  gaugeCostDown: 1,                 // 「寶可夢招式計量槽消耗量減少Ｎ」
+  gaugeCostDown: 1,                 // 「寶可夢招式計量槽消耗量減少Ｎ」 (attack moves only; status moves keep their cost)
   maxTargetsAll: true,              // makes this pair's Max move hit all opponents
   maxHitsAllNoSpread: true,         // ...without the multi-target power reduction
   notes: '...'
@@ -191,4 +191,4 @@ Passive tiles attached to a move (Ability.type 8) must restrict themselves to th
 - `passive_skill_and_move_number` / MoveAndPassiveSkillDigit give explicit numbers where the text has them.
 - PassiveSkillChild decomposes many unique passives into generic children with ranks; use it.
 - The MIT-licensed rules in github.com/charlie5188/brybry-pokemas-enhancer (src/data/power-multipliers.js) give rank → magnitude by passive-id family.
-- Do not use www.pomatools.site (its robots.txt disallows AI agents). brybry, the enhancer repo, Bulbapedia and the Japanese wiki are fine.
+- pomatools.site: checking a single value against it is fine (a release date, one passive's magnitude); do not bulk-copy its data into pair files. Its robots.txt blocks AI training crawlers and marks content `ai-train=no, use=reference`. When a number comes from it rather than from game data, say so in the entry's `notes`. brybry, the enhancer repo, Bulbapedia and the Japanese wiki are fine.
