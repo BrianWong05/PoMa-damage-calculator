@@ -132,9 +132,9 @@ button.unit-h:active { background: var(--color-fill); }
 .stats b { font-family: var(--font-display); font-weight: 400; font-variant-numeric: tabular-nums; font-size: var(--text-md); color: var(--color-ink); }
 .note { font-size: var(--text-sm); color: var(--color-muted); }
 /* 石盤：六角格照遊戲裡的位置排，放不下就在框裡捲動 */
-.hexwrap { --hex-r: 2.75rem; max-height: min(27rem, 70vh); border: 1px solid var(--color-rule); border-radius: var(--radius-row); background: var(--color-paper); overflow: auto; overscroll-behavior: contain; }
+.hexwrap { --hex-r: calc(2.75rem * var(--hex-z, 1)); touch-action: pan-x pan-y; max-height: min(27rem, 70vh); border: 1px solid var(--color-rule); border-radius: var(--radius-row); background: var(--color-paper); overflow: auto; overscroll-behavior: contain; }
 .hexboard { position: relative; width: calc((var(--w) * 1.5 + 2) * var(--hex-r)); height: calc((var(--h) + 1) * 1.732 * var(--hex-r)); margin: var(--space-2xs) auto; }
-.hex { position: absolute; left: calc(var(--x) * 1.5 * var(--hex-r)); top: calc(var(--y) * 1.732 * var(--hex-r)); display: grid; place-items: center; width: calc(2 * var(--hex-r) - 2px); height: calc(1.732 * var(--hex-r) - 2px); padding: 0; border: 0; background: var(--hex-c, var(--color-rule)); clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); font-size: var(--text-2xs); line-height: 1.2; color: var(--color-muted); }
+.hex { position: absolute; left: calc(var(--x) * 1.5 * var(--hex-r)); top: calc(var(--y) * 1.732 * var(--hex-r)); display: grid; place-items: center; width: calc(2 * var(--hex-r) - 2px); height: calc(1.732 * var(--hex-r) - 2px); padding: 0; border: 0; background: var(--hex-c, var(--color-rule)); clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); font-size: calc(var(--text-2xs) * var(--hex-z, 1)); line-height: 1.2; color: var(--color-muted); touch-action: pan-x pan-y; }
 .hex::before { content: ""; position: absolute; inset: 2px; background: var(--color-fill); clip-path: inherit; transition: background-color var(--dur-short) var(--ease-out); }
 .hex > span { position: relative; display: -webkit-box; max-width: 64%; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow-wrap: anywhere; text-wrap: balance; }
 button.hex { cursor: pointer; }
@@ -143,7 +143,7 @@ button.hex[aria-pressed="true"] { color: var(--color-ink); font-weight: 500; }
 button.hex[aria-pressed="true"]::before { inset: 3px; background: color-mix(in oklab, var(--hex-c) 55%, var(--color-card)); }
 button.hex:focus-visible { outline: 0; background: var(--color-ink); }   /* 外框被六角形切掉，改把邊框變深 */
 button.hex:focus-visible::before { inset: 4px; }
-.hex.is-core { font-family: var(--font-display); font-size: var(--text-xs); color: var(--color-ink); }
+.hex.is-core { font-family: var(--font-display); font-size: calc(var(--text-xs) * var(--hex-z, 1)); color: var(--color-ink); }
 .hex.is-core::before { background: var(--color-card); }
 .hex.k-stat { --hex-c: var(--hex-stat); }
 .hex.k-power { --hex-c: var(--hex-power); }
@@ -152,6 +152,13 @@ button.hex:focus-visible::before { inset: 4px; }
 .hex.k-sync { --hex-c: var(--hex-sync); }
 .hex.k-max { --hex-c: var(--hex-max); }
 .hex.k-learn { --hex-c: var(--hex-learn); }
+.hexzoom { display: inline-grid; grid-template-columns: var(--ctl-h) 3.5rem var(--ctl-h); min-height: var(--ctl-h); margin-inline-start: auto; border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper); overflow: hidden; }
+.hexzoom button { padding: 0; border: 0; background: transparent; font-size: var(--text-lg); line-height: 1; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
+.hexzoom button:hover { background: var(--color-fill); }
+.hexzoom button:active { background: var(--color-rule); }
+.hexzoom button:disabled { background: transparent; color: var(--color-rule); cursor: not-allowed; }
+.hexzoom button:focus-visible { outline-offset: -2px; }
+.hexzoom output { display: grid; place-items: center; border-inline: 1px solid var(--color-rule); font-family: var(--font-display); font-variant-numeric: tabular-nums; font-size: var(--text-sm); }
 .hexkey { display: flex; flex-wrap: wrap; gap: var(--space-4xs) var(--space-xs); margin: 0; padding: 0; list-style: none; font-size: var(--text-xs); color: var(--color-muted); }
 .hexkey li { display: flex; align-items: center; gap: var(--space-3xs); }
 .hexkey i { width: .75rem; height: .75rem; border-radius: var(--radius-pill); background: var(--hex-c); }
@@ -265,6 +272,7 @@ button.hex:focus-visible::before { inset: 4px; }
 <script src="data/pairs/10242410001.js" charset="utf-8"></script>
 <script src="data/pairs/10290000000.js" charset="utf-8"></script>
 <script src="calc-model.js" charset="utf-8"></script>
+<script src="hex-zoom.js" charset="utf-8"></script>
 <script>
 'use strict';
 const E = window.GymEngine, G = window.GYM5, PAIRS = window.PAIRS || {}, M = window.CalcModel;
@@ -475,6 +483,11 @@ function foeCard(R, p) {
 // 石盤格子的顏色照遊戲：能力值藍、招式威力綠、招式附加效果紅、被動技能黃、拍組招式威力紫、極巨招式威力粉紅
 const HEX_KINDS = [['stat', '能力值'], ['power', '招式威力'], ['move', '招式效果'], ['passive', '被動技能'], ['sync', '拍組招式威力'], ['max', '極巨招式威力'], ['learn', '學習招式']];
 const hexKind = (pair, c) => (c.kind === 'power' ? (c.moveId === pair.sync.id ? 'sync' : pair.max && c.moveId === pair.max.id ? 'max' : 'power') : c.kind === 'passive' ? (c.moveId ? 'move' : 'passive') : c.kind);
+// 石盤的縮放按鈕；倍率和手勢在 hex-zoom.js
+const hexZoomCtl = key => h('div', { class: 'hexzoom', role: 'group', 'aria-label': '石盤縮放', 'data-hex': key },
+  h('button', { type: 'button', 'aria-label': '縮小', 'data-dir': '-1', 'data-fk': `zoom:${key}:-`, onclick: () => HexZoom.step(key, -1) }, '−'),
+  h('output', null),
+  h('button', { type: 'button', 'aria-label': '放大', 'data-dir': '1', 'data-fk': `zoom:${key}:+`, onclick: () => HexZoom.step(key, 1) }, '+'));
 const hexSeen = {}, hexScroll = {};   // 每一欄最後點的格子、盤面捲到哪裡（重畫之後要放回去；不存檔）
 // 換拍組時，原本那一組的培養設定先留著，換回來還在
 function setPair(i, id) {
@@ -531,7 +544,8 @@ function allyCard(R, i) {
     const kinds = HEX_KINDS.filter(([k]) => cells.some(c => hexKind(pair, c) === k));
     return [h('div', { class: 'line' },
       h('button', { type: 'button', class: 'btn', 'data-fk': `ally:${i}:grid:all`, onclick: () => { slot.grid = cells.map(c => c.cell); render(); } }, '全選'),
-      h('button', { type: 'button', class: 'btn', 'data-fk': `ally:${i}:grid:none`, onclick: () => { slot.grid = []; render(); } }, '清除')),
+      h('button', { type: 'button', class: 'btn', 'data-fk': `ally:${i}:grid:none`, onclick: () => { slot.grid = []; render(); } }, '清除'),
+      hexZoomCtl(`${i}:${pair.id}`)),
     h('div', { class: 'hexwrap', 'data-hex': `${i}:${pair.id}` },
       h('div', { class: 'hexboard', style: `--w:${Math.max(...all.map(c => c.x)) - minX};--h:${Math.max(...all.map(row)) - minY}` },
         h('div', { class: 'hex is-core', style: at(all[0]) }, h('span', null, pair.mon)),
@@ -834,6 +848,7 @@ function render() {
     tally(R)));
   for (const w of app.querySelectorAll('.hexwrap')) {
     const core = w.querySelector('.is-core');
+    HexZoom.bind(w);   // 先套上倍率，再放回捲動的位置
     [w.scrollLeft, w.scrollTop] = hexScroll[w.dataset.hex] || [core.offsetLeft + (core.offsetWidth - w.clientWidth) / 2, core.offsetTop + (core.offsetHeight - w.clientHeight) / 2];
   }
   if (fk) { const el = app.querySelector(`[data-fk="${CSS.escape(fk)}"]`); if (el) el.focus({ preventScroll: true }); }
