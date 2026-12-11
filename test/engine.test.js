@@ -536,4 +536,36 @@ t('凰檗：拳頭領域觸發減拍與回復、太晶全體降特防、超覺�
   assert.strictEqual(st.units[0].upNext.spec, 5);
 });
 
+// 主題技能：用真的拍組資料，隊伍是彩豆（制服）＋阿爾套裝可爾妮＋小勝（學院）
+const realPair = id => require(path.join(__dirname, '..', 'data', 'pairs', id + '.js'));
+const THEME_IDS = ['10242410001', '10012900000', '10250800000'];   // 小勝、可爾妮、彩豆
+function themeBattle(ids) {
+  return E.createBattle({ gym: G, leader: 'brock', round: 1, tickets: 3, team: ids.map(id => id && { pairId: id, level: 200, moveLevel: 1 }), pairs: Object.fromEntries(THEME_IDS.map(id => [id, realPair(id)])) });
+}
+
+t('主題技能：2 對以上同主題才發動，同主題每一對的數值都加在全隊身上', () => {
+  const th = themeBattle(THEME_IDS).theme;
+  // 格鬥（可爾妮 HP 24、彩豆 速度 24，兩人格鬥攻擊時各 24）、伽勒爾（小勝 8、彩豆 4／速度 7）、道館館主（可爾妮 4／HP 7、彩豆 4／速度 7）
+  assert.deepStrictEqual(th.all, { hp: 31, atk: 20, spa: 20, spe: 38 });
+  assert.deepStrictEqual(th.byType, { fighting: 48 });
+  assert.deepStrictEqual(th.active.map(a => a.tag).sort(), ['伽勒爾', '格鬥', '道館館主']);
+  const solo = themeBattle([null, null, '10250800000']).theme;
+  assert.deepStrictEqual(solo.all, { hp: 0, atk: 0, spa: 0, spe: 0 });
+  assert.deepStrictEqual(solo.byType, {});
+});
+
+t('主題技能：全隊的部分加進能力值，屬性主題只在用那個屬性攻擊時加', () => {
+  const st = themeBattle(THEME_IDS), alone = themeBattle([null, null, '10250800000']);
+  const bea = st.units[2], bea0 = alone.units[2];
+  for (const [k, n] of [['hp', 31], ['atk', 20], ['spa', 20], ['spe', 38]]) assert.strictEqual(bea.flat[k] - bea0.flat[k], n);
+  const rawA = (state, unit, move) => Number(E.calcDamage(state, unit, move, 'center').lines.find(l => l[0] === '攻擊方')[1].match(/\d+/)[0]);
+  const fight = bea.moves.find(m => m.type === 'fighting' && m.cat === 'phys' && m.power);
+  assert.strictEqual(rawA(st, bea, fight) - rawA(alone, bea0, fight), 20 + 48);
+  assert.strictEqual(rawA(st, bea, { ...fight, type: 'normal' }) - rawA(alone, bea0, { ...fight, type: 'normal' }), 20);
+  // 小勝是水屬性，但用格鬥招式一樣吃得到格鬥主題
+  const hop = st.units[0];
+  const hopMove = { id: 9, name: 'x', group: 'move', type: 'fighting', cat: 'phys', power: 50, acc: 100, gauge: 2, target: 'opp1' };
+  assert.strictEqual(rawA(st, hop, hopMove), hop.base.atk + hop.flat.atk + 48);
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);

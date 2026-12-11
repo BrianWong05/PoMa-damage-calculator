@@ -31,6 +31,19 @@ t('石盤：每個拍組的每一格都有位置，不重疊也不占中心格',
   }
 });
 
+t('主題技能：每個拍組的每個主題標籤都有填數值', () => {
+  const fs = require('fs'), dir = path.join(root, 'data', 'pairs');
+  for (const f of fs.readdirSync(dir).filter(n => n.endsWith('.js'))) {
+    const pair = require(path.join(dir, f)), skills = pair.themeSkills;
+    assert.ok(Array.isArray(skills), `${pair.name} 沒有 themeSkills`);
+    assert.deepStrictEqual(skills.map(s => s.tag), pair.tags, `${pair.name} 的 themeSkills 和 tags 對不上`);
+    for (const s of skills) {
+      assert.ok((s.hp || 0) + (s.atk || 0) + (s.spe || 0) > 0, `${pair.name}「${s.tag}」沒有數值`);
+      assert.ok(!s.type || (s.type in E.TYPE_ZH && s.atk > 0), `${pair.name}「${s.tag}」的屬性不對`);
+    }
+  }
+});
+
 t('actionsOf：列出招式和拍組招式，攻擊招式有標記', () => {
   const acts = M.actionsOf(M.run(ctx()).units[1]);
   const cross = acts.find(a => a.key === CROSS), sync = acts.find(a => a.key === 'sync');

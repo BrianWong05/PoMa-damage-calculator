@@ -147,6 +147,7 @@ button.unit-h:active { background: var(--color-fill); }
 .stats { display: flex; flex-wrap: wrap; gap: 0 var(--space-sm); font-size: var(--text-sm); color: var(--color-muted); }
 .stats b { font-family: var(--font-display); font-weight: 400; font-variant-numeric: tabular-nums; font-size: var(--text-md); color: var(--color-ink); }
 .note { font-size: var(--text-sm); color: var(--color-muted); }
+.trio + .note { margin-top: var(--space-2xs); }
 /* 石盤：六角格照遊戲裡的位置排，放不下就在框裡捲動 */
 .hexwrap { --hex-r: calc(2.75rem * var(--hex-z, 1)); touch-action: pan-x pan-y; max-height: min(27rem, 70vh); border: 1px solid var(--color-rule); border-radius: var(--radius-row); background: var(--color-paper); overflow: auto; overscroll-behavior: contain; }
 .hexboard { position: relative; width: calc((var(--w) * 1.5 + 2) * var(--hex-r)); height: calc((var(--h) + 1) * 1.732 * var(--hex-r)); margin: var(--space-2xs) auto; }
@@ -648,7 +649,7 @@ function allyCard(R, i) {
     h('div', { class: 'g2' }, n('gearPct', '招式裝備加成 %', 0, 60), n('gearSyncPct', '拍組招式裝備加成 %', 0, 60)),
     h('div', { class: 'g3' }, [['atk', '攻擊'], ['spa', '特攻'], ['spe', '速度']].map(([k, t]) => fld('額外' + t, numIn(`ally:${i}:ex:${k}`, `${SLOT_ZH[i]}・額外${t}`, ex[k] || 0, -999, 9999, v => { ex[k] = v; })))),
     h('p', { class: 'note' }, slot.ex6 ? '潛力是遊戲裡的「成長潛力」。6★EX 要先把 ★5 的 20 個用滿，所以已經算滿；6★EX 之後不能再用，這一欄固定是 0。' : `潛力是遊戲裡的「成長潛力」，這裡填 6★EX 以前總共用了幾個（0–${potMax}）。`),
-    h('p', { class: 'note' }, '額外能力值是裝備、主題技能等另外加上去的數值。'),
+    h('p', { class: 'note' }, '額外能力值是裝備等另外加上去的數值。主題技能會自動計算，不用填在這裡。'),
   ]));
   body.push(more(`ally:${i}:grid`, '石盤', `${on.size} 格・能量 ${cells.filter(c => on.has(c.cell)).reduce((a, c) => a + (c.energy || 0), 0)}`, () => {
     const info = h('p', { class: 'hexinfo' });
@@ -674,6 +675,15 @@ function allyCard(R, i) {
   }));
   return h('article', { class: 'unit card', 'aria-label': `我方${SLOT_ZH[i]}` },
     unitHead('ally', i, SLOT_ZH[i], u.name, `${phys || !spec ? '攻擊' : '特攻'} ${fmt(stat(phys || !spec ? 'atk' : 'spa'))}`, open), open ? h('div', { class: 'unit-b' }, body) : null);
+}
+
+// 主題技能：隊伍裡 2 對以上同主題就發動，引擎自動算，這裡只列出加了什麼
+function themeNote(R) {
+  if (R.units.filter(Boolean).length < 2) return null;
+  const list = R.theme.active.map(a => `${a.tag}（${a.pairs} 對）` + [
+    a.atk ? `${a.type ? E.TYPE_ZH[a.type] + '屬性攻擊時' : ''}攻擊和特攻 +${a.atk}` : '', a.spe ? `速度 +${a.spe}` : '', a.hp ? `HP +${a.hp}` : '',
+  ].filter(Boolean).join('、'));
+  return h('p', { class: 'note' }, h('b', null, '主題技能'), '　', list.length ? list.join('；') + '。已經算進能力值和傷害。' : '這一隊沒有 2 對以上相同的主題。');
 }
 
 // ── 場上 ──
@@ -1108,6 +1118,7 @@ function render() {
       h('div', { class: 'sec-h' }, h('h2', null, '我方'), teamPicker()),
       undoNote('pick'),
       h('div', { class: 'trio' }, [0, 1, 2].map(i => allyCard(R, i))),
+      themeNote(R),
       fieldStrip(R)),
     h('section', { class: 'sec', 'aria-label': '行動' },
       h('div', { class: 'sec-h' }, h('h2', null, '行動'), h('p', { class: 'sec-note' }, '傷害採最低亂數。照順序算，前面行動帶來的變化會留到後面。不算時間和計量槽，對手也不會行動。')),

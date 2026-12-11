@@ -17,6 +17,13 @@
       "圍巾",
       "洗翠的冒險"
     ],
+    "themeSkills": [
+      {"tag": "格鬥", "type": "fighting", "atk": 24, "spe": 24},
+      {"tag": "神奧", "atk": 4, "spe": 7},
+      {"tag": "主角", "atk": 4, "spe": 7},
+      {"tag": "圍巾", "atk": 5, "spe": 8},
+      {"tag": "洗翠的冒險", "atk": 5, "spe": 8}
+    ],
     "stats": {
       "hp": [
         98,

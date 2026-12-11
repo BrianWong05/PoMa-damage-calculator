@@ -315,6 +315,9 @@
     state.gauge = Math.min(cfg.gaugeStart, state.gaugeMax);
     state.foeGauge = clamp(Number(cfg.foeGaugeStart) || 0, 0, state.foeGaugeMax);
     state.units = setup.team.map((slot, i) => slot && slot.pairId && setup.pairs[slot.pairId] ? buildUnit(setup.pairs[slot.pairId], slot, i) : null);
+    // 主題技能：隨時都有的部分直接加進每對拍組的能力值，只限某屬性攻擊的部分在算傷害時才加（statsFor）
+    state.theme = teamTheme(state.units);
+    for (const u of state.units) if (u) for (const k in state.theme.all) u.flat[k] += state.theme.all[k];
     // 館主開場效果（首次上場類被動，每次挑戰都會重新觸發）
     applyEnemyDebut(state, setup.round);
     // 我方開場：首次上場時的被動（這些提示也要時間）
@@ -324,6 +327,25 @@
     state.anim = null;
     advanceTime(state, state.startAnim.total, true);
     return state;
+  }
+
+  // 主題技能（遊戲隊伍畫面的「隊伍技能」）。每對拍組的每個主題各有自己的數值（pair.themeSkills，等級 4：2.59.0 起全部固定等級 4，
+  // 遊戲表 TeamSkill／TeamSkillEffect／TeamSkillGrowth）。發動條件是遊戲文字「編制２對以上與自己同屬性／同標籤的拍組」，
+  // 效果對象是我方全體，所以同主題的每一對各加各的、加在全隊身上（ポケモンWiki「チームスキル」：效果會重複）。
+  // 屬性主題的攻擊和特攻只在使出那個屬性的攻擊時才加（byType），其他的隨時都加（all）。
+  function teamTheme(units) {
+    const us = units.filter(Boolean);
+    const all = { hp: 0, atk: 0, spa: 0, spe: 0 }, byType = {}, tags = {};
+    for (const u of us) for (const s of u.pair.themeSkills || []) {
+      const pairs = us.filter(o => (o.pair.tags || []).includes(s.tag)).length;
+      if (pairs < 2) continue;
+      const g = tags[s.tag] = tags[s.tag] || { tag: s.tag, pairs, type: null, hp: 0, atk: 0, spe: 0 };
+      g.hp += s.hp || 0; g.spe += s.spe || 0; g.atk += s.atk || 0;
+      all.hp += s.hp || 0; all.spe += s.spe || 0;
+      if (s.type) { g.type = s.type; byType[s.type] = (byType[s.type] || 0) + (s.atk || 0); }
+      else { all.atk += s.atk || 0; all.spa += s.atk || 0; }
+    }
+    return { all, byType, active: Object.values(tags) };
   }
 
   function applyEnemyDebut(state, round) {
@@ -721,6 +743,8 @@
       let rawA = unit.base[sk];
       if (unit.mega && unit.pair.megaScale) rawA = Math.floor(rawA * unit.pair.megaScale[sk] / 100);
       rawA += unit.flat[sk];
+      const themeType = (state.theme && state.theme.byType[type]) || 0;   // 屬性主題技能：只在使出這個屬性的攻擊時加
+      rawA += themeType;
       let aStage = unit.stages[sk];
       if (isCrit && aStage < 0) aStage = 0;
       let A = Math.floor(rawA * Math.round(stageMult(aStage, 0, false) * 1000) / 1000);
@@ -729,7 +753,7 @@
       if (isCrit && dStage > 0) dStage = 0;
       const mit = e.mit[dk];
       const D = Math.max(1, Math.floor(e[dk] * Math.round(stageMult(dStage, mit, false) * 1000) / 1000));
-      return { A, D, rawA, aStage, dStage, mit, sk, dk };
+      return { A, D, rawA, aStage, dStage, mit, sk, dk, themeType };
     }
 
     function multFor(isCrit) {
@@ -796,7 +820,7 @@
     L('威力加算區', show.pw.b.parts.length ? show.pw.b.parts.join('、') + `＝+${Math.round(show.pw.b.add * 100)}%` : '無');
     if (show.pw.modParts.length) L('招式條件', show.pw.modParts.join('、'));
     L('最終威力', fmt(show.pw.p));
-    L('攻擊方', `${show.st.sk === 'atk' ? '攻擊' : '特攻'} ${show.st.rawA}${show.st.aStage ? `，${show.st.aStage > 0 ? '+' : ''}${show.st.aStage} 階` : ''} → ${show.st.A}`);
+    L('攻擊方', `${show.st.sk === 'atk' ? '攻擊' : '特攻'} ${show.st.rawA}${show.st.themeType ? `（含${TYPE_ZH[type]}主題技能 +${show.st.themeType}）` : ''}${show.st.aStage ? `，${show.st.aStage > 0 ? '+' : ''}${show.st.aStage} 階` : ''} → ${show.st.A}`);
     L('防禦方', `${show.st.dk === 'def' ? '防禦' : '特防'} ${e[show.st.dk]}${show.st.dStage ? `，${show.st.dStage > 0 ? '+' : ''}${show.st.dStage} 階${show.st.dStage < 0 && show.st.mit ? `（下降抗性 ${show.st.mit}）` : ''}` : ''} → ${show.st.D}`);
     L('倍率', show.mu.parts.length ? show.mu.parts.join('、') + `＝×${+show.mu.m.toFixed(3)}` : '×1');
     if (show.capped) L('單發傷害上限', fmt(DAMAGE_CAP));
@@ -1400,6 +1424,6 @@
   return {
     FX_LABEL, FX_KEY, TYPE_KEYS, TYPE_ZH, STAGE_MULT, SPEED_MULT, ROLLS, ROLE, ROLE_ZH, STATUS_ZH, INTERFERENCE, RULE_ZH, CONFIG_META, DEFAULT_CONFIG, LUCKY, EX_ROLE_STATS,
     statAtLevel, stageMult, powerAtLevel, critChance, gaugeRate, foeGaugeRate, foePeek,
-    buildUnit, potentialMax, createBattle, calcDamage, act, simulate, animFor, availableActions, snapshot, scoreOf, rulesFor, secPerBar, teamSpeed,
+    buildUnit, potentialMax, teamTheme, createBattle, calcDamage, act, simulate, animFor, availableActions, snapshot, scoreOf, rulesFor, secPerBar, teamSpeed,
   };
 });

@@ -29,6 +29,10 @@ All names and descriptions must be the official zh-TW strings from the brybry ls
   role: 'sprint', exRole: 'field',    // role ids 0..6 = strikeP strikeS support tech sprint field multi; exRole null if none
   rarity: 5,                          // natural star rating (Trainer.rarity: 3, 4 or 5); decides the potential (潛力) stat per level before 6★EX
   tags: ['格鬥', '伽勒爾', ...],       // theme-skill tags (TeamSkill propNum 1 → lsd team_skill_tag), used for circles and "per extra pair with tag X" effects
+  themeSkills: [                      // one per tag, same order as tags: this pair's own theme-skill values at level 4 (Trainer.teamSkill1Id..5Id → TeamSkillEffect → TeamSkillGrowth level 4)
+    { tag: '格鬥', type: 'fighting', atk: 24, spe: 24 },   // effect 4002xxxx: atk = Attack and Sp. Atk, only for attacks of `type` (last two digits = type id)
+    { tag: '伽勒爾', atk: 4, spe: 7 },                     // effect 40030001 atk (Attack and Sp. Atk, always), 40040001 spe, 40010001 hp
+  ],
   stats: { hp: [7], atk: [7], def: [7], spa: [7], spd: [7], spe: [7] },   // Monster *Values arrays (levels 1,30,45,100,120,140,200)
   megaScale: { atk: 110, def: 110, spa: 110, spd: 110, spe: 110 },      // only if the pair can mega evolve (MonsterVariation form 1)
   moves: [Move, Move, Move, Move],    // in-game slot order

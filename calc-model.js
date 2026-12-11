@@ -235,7 +235,7 @@
     }));
     return {
       steps, foes, total, score: E.scoreOf(ctx.gym, ctx.round, total), totalMax: POS.reduce((a, p) => a + st.enemies[p].maxHp, 0),
-      base, profile, units: st.units, final: E.snapshot(st), syncCd: st.syncCd, syncBuff: st.syncBuff,
+      base, profile, units: st.units, theme: st.theme, final: E.snapshot(st), syncCd: st.syncCd, syncBuff: st.syncBuff,
       regionCount: Object.fromEntries(REGIONS.map(([, zh]) => [zh, st.units.filter(u => u && (u.pair.tags || []).includes(zh)).length])),
     };
   }
