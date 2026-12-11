@@ -1273,4 +1273,78 @@ t('影片校正：夏伯額外對戰 2 的 19 個行動，每一下的傷害都�
   });
 });
 
+// 第二支校正影片（傷害挑戰 vs 阿馴，對手弱草、防禦／特防 83、下降抗性 5，原速錄影）：
+// 美極套裝阿球 Lv200 超覺醒 5、小優（2025）Lv180、小春（2026）Lv200，都是 6★EX＋EX 體系、招式等級 5（小優不影響傷害）。
+// 影片的每個傷害數字＝引擎的最大值 × 亂數（0.90～1.00，每 0.01 一格），容許 ±2。分數＝傷害總和，三組的分數和結算畫面一致。
+// 裝備三件都有「草」標籤（阿球、小春吃得到，小優吃不到）：HP 全滿時招式+5%×2、青草場地時招式+3%×2、岩石領域時招式+4%，百分比相加。
+t('影片校正：傷害挑戰的 20 個行動，厄鬼椪和頑皮雷彈的每一下傷害都和遊戲畫面一致', () => {
+  const ids = ['10282100000', '10243410000', '10286400000'];
+  const pairs = Object.fromEntries(ids.map(id => [id, require(`../data/pairs/${id}.js`)]));
+  const grid = (id, list) => pairs[id].grid.filter(c => list.includes(c.cell % 1000)).map(c => c.cell);
+  const foe = { hp: 9e11, atk: 1, spa: 1, def: 83, spd: 83, spe: 1 }, npc = mon => ({ trainer: '阿馴', mon, moves: [] });
+  const gym = {
+    ...G,
+    rounds: G.rounds.map((r, i) => (i === 4 ? { ...r, center: foe, side: foe } : r)),
+    leaders: [{ key: 'dc', name: '傷害挑戰', weakKey: 'grass', typeKey: 'water', rules: [[], [], [], [], []], npcs: { left: npc('河馬獸'), center: npc('浮潛鼬'), right: npc('海兔獸') } }],
+    tickets: G.tickets.map(k => ({ ...k, time: '3:00', buff: '0' })),
+    mechanics: { dc: { defMit: 5, spdMit: 5 } }, enemyMoveFx: {},
+  };
+  const gearStats = { hp: 85, atk: 75, def: 25, spa: 80, spd: 20 };
+  const st = E.createBattle({
+    gym, leader: 'dc', round: 5, tickets: 2, pairs,
+    config: { critAssume: 'hit', enemyMode: 'manual' },   // 對手的行動時機照影片，在下面手動放
+    team: [
+      { pairId: ids[0], level: 200, moveLevel: 5, sa: 5, ex6: true, exRole: true, lucky: 'superPowered3', extra: gearStats,
+        grid: grid(ids[0], [0, 1, 2, 3, 4, 5, 15, 17, 19, 32, 34, 37, 40, 42, 45, 47, 50, 51]) },
+      { pairId: ids[1], level: 180, moveLevel: 5, ex6: true, exRole: true, lucky: 'adrenaline1',
+        grid: grid(ids[1], [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 16, 33, 35, 37, 38, 48, 49]) },
+      { pairId: ids[2], level: 200, moveLevel: 5, ex6: true, exRole: true, lucky: 'critStrike3', extra: gearStats,
+        grid: grid(ids[2], [0, 1, 2, 3, 4, 5, 6, 7, 8, 22, 25, 28, 29, 33, 35, 38, 42, 44, 46]) },
+    ],
+  });
+  assert.strictEqual(st.syncCd, 6, '開場的拍組倒數（伽勒爾的快攻 -2、超覺醒被動 -1）');
+  const setGear = (slot, fullHp) => {
+    const f = st.field;
+    st.units[slot].gearPct = slot === 1 ? 0 : (fullHp ? 10 : 0) + (f.terrain && f.terrain.type === 'grass' ? 6 : 0) + (f.zone && f.zone.type === 'rock' ? 4 : 0);
+  };
+  const B = 0, GL = 1, F = 2, tera = pairs[ids[2]].teraMove.id;
+  // [位置, 招式 id／'sync'／'max', 目標, 影片的 { 目標: [傷害, 亂數] }, 這一下之後的拍組倒數, { fullHp: 出手時 HP 全滿, foe: 這一下之前行動的對手, noCrit: 沒擊中要害 }]
+  const steps = [
+    [GL, 12436, null, null, 5],
+    [F, 904, 'center', { center: [7139, 0.98] }, 4, { fullHp: true }],
+    [F, 6183, 'center', { left: [9618, 1.00], center: [8752, 0.91], right: [9425, 0.98] }, 0, { foe: 'center' }],
+    [B, 6168, 'center', { left: [25318, 0.97], center: [24013, 0.92], right: [24013, 0.92] }, 0],
+    [F, 'sync', 'center', { left: [66049, 1.00], center: [63407, 0.96], right: [62086, 0.94] }, 6, { foe: 'right' }],
+    [GL, 6144, 'right', null, 2],
+    [B, 12821, 0, null, 0],
+    [GL, 'sync', 'center', null, 2, { foe: 'center' }],
+    [F, tera, 'center', { left: [1261038, 0.90], center: [1331095, 0.95], right: [1891557, 0.90] }, 1, { fullHp: true }],
+    [GL, 12435, null, null, 0],
+    [GL, 'sync', 'center', null, 9, { foe: 'left' }],
+    [F, 12864, null, null, 8],
+    [B, 'max', 'left', { left: [183245, 0.90] }, 5, { fullHp: true, noCrit: true }],
+    [F, 6183, 'center', { left: [1916170, 0.94], center: [1916170, 0.94], right: [2038479, 1.00] }, 4, { fullHp: true, foe: 'center' }],
+    [GL, 6144, 'left', null, 0],
+    [GL, 'sync', 'center', null, 9, { foe: 'right' }],
+    [F, 12864, null, null, 8],
+    [B, 6168, 'center', { left: [2616214, 0.97], center: [1672219, 0.93], right: [2562271, 0.95] }, 7, { fullHp: true }],
+    [GL, 12435, null, null, 6],
+    [F, tera, 'center', { left: [3665781, 0.98], center: [3703187, 0.99], right: [3478752, 0.93] }, 5, { fullHp: true }],
+  ];
+  steps.forEach(([slot, mv, target, video, cd, o = {}], i) => {
+    // 招式爆擊狀態維持到那個對手自己行動 2 次，和我方打了幾下無關（影片裡中間的對手連吃兩次物理招式都還在爆擊狀態）
+    if (o.foe) for (const c of ['phys', 'spec']) if (st.enemies[o.foe].brk[c] > 0) st.enemies[o.foe].brk[c]--;
+    setGear(slot, o.fullHp);
+    const r = E.act(st, mv === 'sync' || mv === 'max' ? { slot, kind: mv, target } : { slot, kind: 'move', moveId: mv, target });
+    assert.deepStrictEqual(r.warn.filter(w => !w.includes('要害機率')), [], `第 ${i + 1} 個行動不該有警告`);
+    assert.strictEqual(st.syncCd, cd, `第 ${i + 1} 個行動後的拍組倒數`);
+    if (!video) return;
+    assert.strictEqual(r.hits.length, Object.keys(video).length, `第 ${i + 1} 個行動的目標數`);
+    for (const h of r.hits) {
+      const [dmg, roll] = video[h.pos], max = o.noCrit ? h.d.noCrit.max : h.d.crit.max;
+      assert(Math.abs(max * roll - dmg) <= 2, `第 ${i + 1} 個行動 ${h.pos}：影片 ${dmg}，引擎 ${max} × ${roll} ＝ ${Math.round(max * roll)}`);
+    }
+  });
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);

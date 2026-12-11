@@ -63,6 +63,7 @@ window.PairPicker = (() => {
     10366000000: 'Harmony_0160_5',
     10291400000: 'Akari_0490_5',
     10126900000: 'May_0382_5',
+    10282100000: 'Ball_Guy_0101_5',
   };
   const pairIcon = (h, pair) => pairIcons[pair?.id]
     ? h('img', { src: `data/pokemon/${pairIcons[pair.id]}.png`, alt: '' })
