@@ -152,6 +152,7 @@ button.hex:focus-visible::before { inset: 4px; }
 .hex.k-sync { --hex-c: var(--hex-sync); }
 .hex.k-max { --hex-c: var(--hex-max); }
 .hex.k-learn { --hex-c: var(--hex-learn); }
+.hexwrap.is-drag, .hexwrap.is-drag .hex { cursor: grabbing; }
 .hexzoom { display: inline-grid; grid-template-columns: var(--ctl-h) 3.5rem var(--ctl-h); min-height: var(--ctl-h); margin-inline-start: auto; border: 1px solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-paper); overflow: hidden; }
 .hexzoom button { padding: 0; border: 0; background: transparent; font-size: var(--text-lg); line-height: 1; cursor: pointer; transition: background-color var(--dur-short) var(--ease-out); }
 .hexzoom button:hover { background: var(--color-fill); }
