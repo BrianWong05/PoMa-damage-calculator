@@ -234,7 +234,8 @@ button.hex:focus-visible::before { inset: 4px; }
 .act > .n { grid-area: n; font-family: var(--font-display); font-size: var(--text-lg); color: var(--color-muted); text-align: center; }
 .act > .who { grid-area: who; }
 .act > .mv { grid-area: mv; }
-.act > .mv.has-sync-icon { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2xs); }
+.act > .mv.has-move-icon { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2xs); }
+.act > .mv .status-icon { object-fit: contain; }
 .act > .opt { grid-area: opt; display: grid; grid-template-columns: minmax(0, 1fr) 11rem; gap: var(--space-2xs); }
 @media (max-width: 27.49rem) { .act > .opt { grid-template-columns: minmax(0, 1fr); } }
 .flags { display: flex; flex-wrap: wrap; gap: 0 var(--space-xs); }
@@ -904,6 +905,8 @@ function actionField(R, s, idx) {
 
 function actRow(R, s, idx) {
   const a = s.action, u = s.unit, opts = u ? M.actionsOf(u) : [], o = s.opt;
+  const moveIcon = { sync: 'sync-move', max: 'dynamax' }[o?.kind]
+    || (o?.move.group === 'buddy' ? 'bmove' : null);
   const who = sel(`act:${a.id}:slot`, `第 ${idx + 1} 筆・誰行動`, a.slot, [0, 1, 2].map(i => [i, R.units[i] ? R.units[i].name : `${SLOT_ZH[i]}（空位）`, !R.units[i] && i !== a.slot]), v => { a.slot = Number(v); a.key = ''; delete a.boosts; });
   const mv = sel(`act:${a.id}:key`, `第 ${idx + 1} 筆・招式`, o ? o.key : '', opts.map(x => [x.key, `${x.name}（${x.group}）`]), v => { a.key = v; delete a.boosts; });
   const tg = o && o.pickFoe ? sel(`act:${a.id}:target`, `第 ${idx + 1} 筆・目標`, a.target || 'center', POS.map(p => [p, `打${POS_ZH[p]}・${R.foes[p].mon}`]), v => { a.target = v; })
@@ -921,8 +924,8 @@ function actRow(R, s, idx) {
   return h('li', { class: 'act card' },
     h('span', { class: 'n num', 'aria-hidden': 'true' }, idx + 1),
     h('div', { class: 'who' }, who),
-    h('div', { class: o?.kind === 'sync' ? 'mv has-sync-icon' : 'mv' },
-      o?.kind === 'sync' ? statusIcon('sync-move') : null, mv),
+    h('div', { class: moveIcon ? 'mv has-move-icon' : 'mv' },
+      moveIcon ? statusIcon(moveIcon) : null, mv),
     tg || flags ? h('div', { class: 'opt' }, tg, flags) : null,
     h('button', { type: 'button', class: 'btn is-icon del', 'aria-label': `刪除第 ${idx + 1} 筆`, 'data-fk': `act:${a.id}:del`, onclick: () => { S.actions.splice(idx, 1); render(); } }, '✕'),
     h('div', { class: 'damage' }, o ? actionField(R, s, idx) : null, s.beforeBoosts ? actionBoosts(a, s.beforeBoosts, idx) : null,
