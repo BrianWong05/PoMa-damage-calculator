@@ -1221,12 +1221,29 @@
         "id": 16016904,
         "name": "青草場地時拍組招式威力提升４",
         "desc": "當場地為青草場地時，會提高拍組招式的威力。",
+        "power": [
+          {
+            "scope": "sync",
+            "value": 0.4,
+            "cond": {
+              "k": "terrain",
+              "type": "grass"
+            }
+          }
+        ],
         "key": "arcLucky16016904"
       },
       {
         "id": 13010405,
         "name": "效果絕佳時威力提升５",
         "desc": "當效果絕佳時，會提高該招式的威力。",
+        "power": [
+          {
+            "scope": "move",
+            "value": 0.5,
+            "cond": "superEffective"
+          }
+        ],
         "key": "arcLucky13010405"
       },
       {

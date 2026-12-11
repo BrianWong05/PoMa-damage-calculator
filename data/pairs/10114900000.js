@@ -1206,6 +1206,16 @@
         "id": 16018904,
         "name": "精神場地時拍組招式威力↑４",
         "desc": "當場地為精神場地時，會提高拍組招式的威力。",
+        "power": [
+          {
+            "scope": "sync",
+            "value": 0.4,
+            "cond": {
+              "k": "terrain",
+              "type": "psychic"
+            }
+          }
+        ],
         "key": "arcLucky16018904"
       },
       {

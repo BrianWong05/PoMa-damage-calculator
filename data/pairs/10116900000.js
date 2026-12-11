@@ -1190,12 +1190,26 @@
         "id": 16010304,
         "name": "拍組招式效果絕佳時威力↑４",
         "desc": "當效果絕佳時，會提高該拍組招式的威力。",
+        "power": [
+          {
+            "scope": "sync",
+            "value": 0.4,
+            "cond": "superEffective"
+          }
+        ],
         "key": "arcLucky16010304"
       },
       {
         "id": 13010405,
         "name": "效果絕佳時威力提升５",
         "desc": "當效果絕佳時，會提高該招式的威力。",
+        "power": [
+          {
+            "scope": "move",
+            "value": 0.5,
+            "cond": "superEffective"
+          }
+        ],
         "key": "arcLucky13010405"
       },
       {

@@ -1218,18 +1218,48 @@
         "id": 19022101,
         "name": "寶可夢首次使出變化招式時場地招式計量槽加速",
         "desc": "在寶可夢首次使出變化招式時，會讓我方場地變成招式計量槽加速狀態。",
+        "triggers": [
+          {
+            "on": "afterMove",
+            "cat": "status",
+            "firstForTrigger": true,
+            "do": [
+              {
+                "op": "gaugeAccelField"
+              }
+            ]
+          }
+        ],
         "key": "arcLucky19022101"
       },
       {
         "id": 12012502,
         "name": "天氣場地領域變化時計量槽加速２",
         "desc": "只有在天氣、場地或領域變化時，招式計量槽會累積得較快。",
+        "gaugeAccel": [
+          {
+            "n": 2,
+            "cond": {
+              "k": "anyField"
+            }
+          }
+        ],
         "key": "arcLucky12012502"
       },
       {
         "id": 16030702,
         "name": "天氣場地領域變化時拍組招式↑Ｇ２",
         "desc": "只有在天氣、場地或領域變化時，會提高我方全體拍組的拍組招式的威力。",
+        "power": [
+          {
+            "scope": "sync",
+            "value": 0.2,
+            "cond": {
+              "k": "anyField"
+            },
+            "who": "allies"
+          }
+        ],
         "key": "arcLucky16030702"
       }
     ],

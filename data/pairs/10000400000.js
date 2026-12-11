@@ -1319,6 +1319,13 @@
         "id": 13010405,
         "name": "效果絕佳時威力提升５",
         "desc": "當效果絕佳時，會提高該招式的威力。",
+        "power": [
+          {
+            "scope": "move",
+            "value": 0.5,
+            "cond": "superEffective"
+          }
+        ],
         "key": "arcLucky13010405"
       },
       {

@@ -1266,6 +1266,16 @@
         "id": 16011804,
         "name": "沙暴時拍組招式提升４",
         "desc": "當天氣為沙暴時，會提高拍組招式的威力。",
+        "power": [
+          {
+            "scope": "sync",
+            "value": 0.4,
+            "cond": {
+              "k": "weather",
+              "key": "sandstorm"
+            }
+          }
+        ],
         "key": "arcLucky16011804"
       },
       {

@@ -110,7 +110,7 @@
         "id": 19100,
         "name": "招式計量槽填充",
         "desc": "幫自己增加３條招式計量槽。",
-        "group": "move",
+        "group": "item",
         "type": null,
         "cat": "status",
         "power": 0,
@@ -856,7 +856,7 @@
           "id": null,
           "triggers": [
             {
-              "on": "afterMove",
+              "on": "afterTrainer",
               "moveId": 19100,
               "do": [
                 {

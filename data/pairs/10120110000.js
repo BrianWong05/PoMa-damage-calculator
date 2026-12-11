@@ -1171,12 +1171,29 @@
         "id": 16018104,
         "name": "對手特防↓時拍組招式↑４",
         "desc": "當對手的特防降低時，會提高自己的拍組招式的威力。",
+        "power": [
+          {
+            "scope": "sync",
+            "value": 0.4,
+            "cond": {
+              "k": "targetStatDown",
+              "stat": "spd"
+            }
+          }
+        ],
         "key": "arcLucky16018104"
       },
       {
         "id": 13010405,
         "name": "效果絕佳時威力提升５",
         "desc": "當效果絕佳時，會提高該招式的威力。",
+        "power": [
+          {
+            "scope": "move",
+            "value": 0.5,
+            "cond": "superEffective"
+          }
+        ],
         "key": "arcLucky13010405"
       },
       {

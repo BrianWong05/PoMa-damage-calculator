@@ -906,6 +906,37 @@ t('「威力變成Ｎ倍」的被動技能以 +(Ｎ−1)×100% 計入加算：�
   }
 });
 
+t('專屬幸運技能：每一個不是有編碼，就是有備註說明尚未模擬', () => {
+  const fs = require('fs');
+  const dir = path.join(__dirname, '..', 'data', 'pairs');
+  const bare = [];
+  for (const f of fs.readdirSync(dir).filter(f => /^\d+\.js$/.test(f))) {
+    const pair = require(path.join(dir, f));
+    for (const l of pair.luckyExclusive || []) if (Object.keys(l).every(k => ['id', 'name', 'desc', 'key'].includes(k))) bare.push(`${pair.short} ${l.name}`);
+  }
+  assert.deepStrictEqual(bare, []);
+});
+
+t('赤紅（2025週年慶）：幸運技能「效果絕佳時威力提升５」效果絕佳時 +50%', () => {
+  const pair = require('../data/pairs/10000400000.js');
+  const lucky = pair.luckyExclusive.find(l => l.id === 13010405);
+  const st = battle(pair, { team: [{ pairId: pair.id, level: 150, moveLevel: 5, lucky: lucky.key }, null, null], pairs: { [pair.id]: pair } });
+  const move = pair.moves.find(m => m.power > 0);
+  st.enemies.center.weak = move.type;
+  assert(E.calcDamage(st, st.units[0], move, 'center', { forceCrit: false }).lines.some(([, v]) => v.includes('效果絕佳時威力提升５ +50%')));
+});
+
+t('珠貝（2025週年慶）：石盤「首次使出」的次數回復，第一次沒命中也只回復一次', () => {
+  const st = gridBattle('10285410000', [1028541006]);
+  st.enemies.center.status.burn = { until: Infinity, acts: 99 }; // 這招要對手陷入異常才開放
+  const uses = () => E.availableActions(st, 0).find(a => a.move.id === 6145).usesLeft;
+  const before = uses();
+  E.act(st, { slot: 0, kind: 'move', moveId: 6145, target: 'center', miss: true });
+  assert.strictEqual(uses(), before);
+  E.act(st, { slot: 0, kind: 'move', moveId: 6145, target: 'center' });
+  assert.strictEqual(uses(), before - 1);
+});
+
 t('共熙：石盤「鬥陣時寶可夢／拍組招式↑Ｇ２」也會提高寶可夢招式', () => {
   const dmg = cells => {
     const st = gridBattle('10368000000', cells), u = st.units[0];

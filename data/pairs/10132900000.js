@@ -1217,6 +1217,16 @@
         "id": 19023901,
         "name": "拍組招式後場地招式計量槽加速",
         "desc": "使出拍組招式後，會讓我方場地變成招式計量槽加速狀態。",
+        "triggers": [
+          {
+            "on": "afterSync",
+            "do": [
+              {
+                "op": "gaugeAccelField"
+              }
+            ]
+          }
+        ],
         "key": "arcLucky19023901"
       },
       {
