@@ -822,10 +822,8 @@ function fieldStrip(R) {
   const zone = fieldPicker('field:zone', '領域', '領域', o.zone ?? b.zone, zoneOpts, v => ovSet(o, 'zone', v, b.zone), note('zone', zoneZh(b.zone)));
   const environment = (key, label, choices) => {
     const base = b[key];
-    const options = Object.entries(choices);
-    if (base !== 'none') options.unshift(['', `照開場（${choices[base]}）`]);
-    return fieldPicker(`field:${key}`, label, label, o[key] ?? (base === 'none' ? 'none' : ''), options,
-      v => { if (v === '' || (v === 'none' && base === 'none')) delete o[key]; else o[key] = v; });
+    return fieldPicker(`field:${key}`, label, label, o[key] ?? base, Object.entries(choices),
+      v => ovSet(o, key, v, base), note(key, choices[base]));
   };
   return h('div', { class: 'strip card' }, h('h3', null, '場上'),
     grp('氣魄', statControl('sync-move',
