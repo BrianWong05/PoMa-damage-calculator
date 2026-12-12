@@ -1297,7 +1297,6 @@ function render() {
             E.TYPE_KEYS.slice(2).map(t => ({ value: t, name: E.TYPE_ZH[t] + '弱點', icon: () => typeIcon(t) })),
             v => { S.challenge.weak = v; }, '選擇弱點', 2),
           sel('challenge:count', '對手數量', S.challenge.count, [[1, '單體'], [3, '三體']], v => { S.challenge.count = Number(v); }, true),
-          ...[['def', '防禦'], ['spd', '特防']].map(([k, label]) => grp(label, numIn('challenge:' + k, label, S.challenge[k], 1, 9999, v => { S.challenge[k] = v; }))),
           sel('challenge:rule', '傷害激鬥規則', S.challenge.rule, [['', '無特殊規則'], ...CHALLENGE_RULES.map(c => [c, E.RULE_ZH[c]])], v => { S.challenge.rule = v; }, true),
         ] : S.mode === 'tower' ? [
           actionPicker('tower:type', '屬性塔', S.tower.type,
@@ -1308,7 +1307,10 @@ function render() {
         ] : [sel('battle:leader', '館主', S.leader, G.leaders.map(l => [l.key, l.name]), v => { S.leader = v; S.ruleSet = 0; S.rules = null; S.foes = blankFoes(); }, true),
         sel('battle:round', '輪數', S.round, G.rounds.map(r => [r.n, r.stage]), v => { S.round = Number(v); S.ruleSet = 0; S.rules = null; }, true),
         S.round >= 4 ? sel('battle:tickets', '門票', S.tickets, G.tickets.map(t => [t.n, `${t.n} 張券・氣魄 +${t.buff}`]), v => { S.tickets = Number(v); }, true) : null]),
-      S.mode === 'challenge' ? h('p', { class: 'sec-note' }, '只有命中弱點才會造成傷害。防禦與特防預設為比較用估值，可自行調整。防禦和特防被降時的下降抗性是 5。') : S.mode === 'tower' ? towerRules(R) : rulesLine(R),
+      S.mode === 'challenge' ? h('p', { class: 'sec-note' }, '只有命中弱點才會造成傷害。防禦和特防被降時的下降抗性是 5。') : S.mode === 'tower' ? towerRules(R) : rulesLine(R),
+      S.mode === 'challenge' && more('challenge:defenses', '防禦／特防（估值）', S.challenge.def + '／' + S.challenge.spd,
+        () => h('div', { class: 'line' }, [['def', '防禦'], ['spd', '特防']].map(([k, label]) =>
+          fld(label, numIn('challenge:' + k, label, S.challenge[k], 1, 9999, v => { S.challenge[k] = v; }))))),
       h('div', { class: 'trio' }, POS.filter(p => S.mode === 'gym' || R.foes[p].present).map(p => foeCard(R, p)))),
     h('section', { class: 'sec', 'aria-label': '我方' },
       h('div', { class: 'sec-h' }, h('h2', null, '我方'), teamPicker()),
