@@ -17,9 +17,11 @@
   const WEATHER = { none: '無', sunny: '晴天', 'sunny+ex': 'EX 晴天', rain: '下雨', 'rain+ex': 'EX 下雨', sandstorm: '沙暴', hail: '冰雹' };
   const TERRAIN = { none: '無', electric: '電氣場地', 'electric+ex': 'EX 電氣場地', grass: '青草場地', 'grass+ex': 'EX 青草場地', psychic: '精神場地', 'psychic+ex': 'EX 精神場地' };
 
+  // 行動清單裡的「瀕死退場」：這一筆讓拍組退場，之後不能再行動
+  const FAINT = { key: 'faint', kind: 'faint', name: '瀕死退場', attack: false };
+
   // 這一格拍組能排進清單的行動
   function actionsOf(u) {
-    if (u.ko) return [];
     const out = u.moves.map(m => ({ key: 'm' + m.id, kind: 'move', moveId: m.id, move: E.moveInForm(u, m) }));
     if (u.sync) out.push({ key: 'sync', kind: 'sync', move: u.sync });
     if (u.max) out.push({ key: 'max', kind: 'max', move: u.max });
@@ -200,6 +202,7 @@
       if (a.tera === true) E.terastallize(st, u);
     });
     E.faintAllies(st, alliesIn.flatMap((a, i) => a && a.ko ? [i] : []));
+    const startSurvivor = st.units.map(u => !!(u && u.lastSurvivor));
     applyField(st, fieldIn);
     if (challenge) st.cheer = false;
     for (const p of POS) {
@@ -213,10 +216,19 @@
     const steps = [];
     for (const a of ctx.actions || []) {
       const u = st.units[a.slot];
+      // 行動當下誰還在場：選單照這一筆的狀態列，後面才退場的拍組前面仍可選
+      const alive = st.units.map(x => !!x && !x.ko);
+      if (a.key === FAINT.key && alive[a.slot]) {
+        const res = E.act(st, { slot: a.slot, kind: 'faint' });
+        still();
+        steps.push({ action: a, unit: u, alive, opts: actionsOf(u), opt: FAINT, beforeField: null, beforeFoes: {}, beforeActor: null, beforeBoosts: null,
+          hits: {}, dmg: 0, warn: plain(res.warn), events: plain(res.events), after: res.after });
+        continue;
+      }
       // 手動太晶化要在列出招式之前：太晶化會換招式的形態，也可能改變場上狀態
       const teraBefore = !!(u && u.tera);
       if (u && !u.ko && a.actor?.tera === true) E.terastallize(st, u);
-      const opts = u ? actionsOf(u) : [];
+      const opts = alive[a.slot] ? actionsOf(u) : [];
       const opt = opts.find(o => o.key === a.key) || opts[0] || null;
       const beforeField = readField(st);
       if (opt && a.field) applyField(st, a.field);
@@ -251,7 +263,7 @@
         hits[hh.pos] = { avg: hh.d.avg, min: hh.d.min, max: hh.d.max, dealt: hh.d.zero ? 0 : hh.dealt, zero: hh.d.zero || null, pCrit: hh.d.pCrit, lines: hh.d.lines };
         dealt[hh.pos] += hits[hh.pos].dealt;
       }
-      steps.push({ action: a, unit: u, opt, beforeField, beforeFoes, beforeActor, beforeBoosts, hits, dmg: res.dmg, warn: plain(res.warn), events: plain(res.events), after: res.after });
+      steps.push({ action: a, unit: u, alive, opts, opt, beforeField, beforeFoes, beforeActor, beforeBoosts, hits, dmg: res.dmg, warn: plain(res.warn), events: plain(res.events), after: res.after });
     }
     st.cfg.critAssume = critDefault;
 
@@ -262,10 +274,10 @@
     }));
     return {
       steps, foes, total, score: challenge ? total : E.scoreOf(ctx.gym, ctx.round, total), totalMax: POS.reduce((a, p) => a + st.enemies[p].maxHp, 0),
-      base, profile, units: st.units, theme: st.theme, final: E.snapshot(st), syncCd: st.syncCd, syncBuff: st.syncBuff,
+      base, startSurvivor, profile, units: st.units, theme: st.theme, final: E.snapshot(st), syncCd: st.syncCd, syncBuff: st.syncBuff,
       regionCount: Object.fromEntries(REGIONS.map(([, zh]) => [zh, st.units.filter(u => u && !u.ko && (u.pair.tags || []).includes(zh)).length])),
     };
   }
 
-  return { AILMENTS, migrateFoeStatus, POS, REGIONS, CIRCLE_CAT, WEATHER, TERRAIN, actionsOf, profileOf, run };
+  return { AILMENTS, migrateFoeStatus, POS, REGIONS, CIRCLE_CAT, WEATHER, TERRAIN, FAINT, actionsOf, profileOf, run };
 });

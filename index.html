@@ -737,7 +737,8 @@ function allyCard(R, i) {
     onSelect: id => { setPair(i, id); focusNext = fk; render(); },
   })) : null;
   if (!u) return h('article', { class: 'unit card is-out', 'aria-label': `我方${SLOT_ZH[i]}` }, unitHead('ally', i, SLOT_ZH[i], '空位', '', open), open ? h('div', { class: 'unit-b' }, pairSel) : null);
-  const stat = k => Math.floor(E.survivorStat(u, k, u.base[k] + u.flat[k]));
+  // 卡片顯示開場數值：行動中才退場造成的「只剩自己」加成不算進來
+  const stat = k => Math.floor(R.startSurvivor[i] ? E.survivorStat(u, k, u.base[k] + u.flat[k]) : u.base[k] + u.flat[k]);
   const mine = M.actionsOf(u).filter(x => x.attack);
   const phys = mine.some(x => x.move.cat === 'phys'), spec = mine.some(x => x.move.cat === 'spec');
   const set = (k, v) => { slot[k] = v; };
@@ -1144,10 +1145,10 @@ function actionPicker(fk, label, value, options, on, placeholder, columns = 1) {
 }
 
 function actRow(R, s, idx) {
-  const a = s.action, u = s.unit, opts = u ? M.actionsOf(u) : [], o = s.opt;
+  const a = s.action, u = s.unit, opts = s.opts, o = s.opt;
   const allies = R.units.map((unit, i) => {
     const pair = S.team[i] && PAIRS[S.team[i].pairId];
-    return { value: i, name: unit?.name || `${SLOT_ZH[i]}（空位）`, disabled: (!unit || unit.ko) && i !== a.slot,
+    return { value: i, name: unit?.name || `${SLOT_ZH[i]}（空位）`, disabled: !s.alive[i] && i !== a.slot,
       icon: () => PairPicker.icon(h, pair), detail: () => [SLOT_ZH[i], pair?.mon].filter(Boolean).join('・') };
   });
   const moves = opts.map(x => {
@@ -1156,12 +1157,13 @@ function actRow(R, s, idx) {
       icon: icon ? () => statusIcon(icon) : null,
       detail: () => x.attack ? typeLabel(x.move.type || u.pair.type, `・${x.group}`) : x.group };
   });
+  if (s.alive[a.slot]) moves.push({ value: M.FAINT.key, name: M.FAINT.name, detail: () => '這一步退場，之後不能再行動' });
   const who = actionPicker(`act:${a.id}:slot`, `第 ${idx + 1} 筆・誰行動`, a.slot, allies,
     v => { a.slot = v; a.key = ''; delete a.boosts; delete a.actor; }, '選擇拍組');
   const mv = actionPicker(`act:${a.id}:key`, `第 ${idx + 1} 筆・招式`, o?.key, moves,
     v => { a.key = v; delete a.boosts; }, '選擇招式');
   const tg = o && o.pickFoe ? sel(`act:${a.id}:target`, `第 ${idx + 1} 筆・目標`, S.mode === 'challenge' && S.challenge.count === 1 ? 'center' : a.target || 'center', POS.filter(p => S.mode === 'gym' || R.foes[p].present).map(p => [p, `打${POS_ZH[p]}・${R.foes[p].mon}`]), v => { a.target = v; })
-    : o && o.pickAlly ? sel(`act:${a.id}:ally`, `第 ${idx + 1} 筆・對象`, a.ally == null ? a.slot : a.ally, [0, 1, 2].filter(i => R.units[i] && !R.units[i].ko).map(i => [i, `給${R.units[i].name}`]), v => { a.ally = Number(v); }) : null;
+    : o && o.pickAlly ? sel(`act:${a.id}:ally`, `第 ${idx + 1} 筆・對象`, a.ally == null ? a.slot : a.ally, [0, 1, 2].filter(i => s.alive[i]).map(i => [i, `給${R.units[i].name}`]), v => { a.ally = Number(v); }) : null;
   // 要害機率是 0% 或 100% 時勾不勾都一樣，鎖住並顯示實際結果
   const pc = Object.values(s.hits).map(x => x.pCrit);
   const fixed = pc.length > 0 && (pc.every(p => p >= 1) || pc.every(p => p <= 0));
@@ -1178,7 +1180,7 @@ function actRow(R, s, idx) {
     h('div', { class: 'mv' }, mv),
     tg || flags ? h('div', { class: 'opt' }, tg, flags) : null,
     h('button', { type: 'button', class: 'btn is-icon del', 'aria-label': `刪除第 ${idx + 1} 筆`, 'data-fk': `act:${a.id}:del`, onclick: () => { S.actions.splice(idx, 1); render(); } }, '✕'),
-    h('div', { class: 'damage' }, o ? actionField(R, s, idx) : null, s.beforeActor ? actionActorStatus(s, idx) : null,
+    o && o.kind === 'faint' ? null : h('div', { class: 'damage' }, o ? actionField(R, s, idx) : null, s.beforeActor ? actionActorStatus(s, idx) : null,
       o ? h('div', { class: 'res' }, POS.map(p => h('div', { class: 'cell' + (s.hits[p] ? '' : ' is-none') }, h('small', null, `${POS_ZH[p]} ${R.foes[p].mon}`),
         s.beforeBoosts ? h('b', null, s.hits[p] ? (s.hits[p].zero ? '0' : fmt(s.hits[p].min)) : '—') : null,
         actionFoeStatus(R, s, idx, p)))) : null),
@@ -1218,7 +1220,8 @@ function tally(R) {
 
 function addAction(R) {
   const last = S.actions[S.actions.length - 1];
-  const slot = last && R.units[last.slot] ? last.slot : R.units.findIndex(Boolean);
+  const alive = i => !!R.units[i] && !R.units[i].ko;
+  const slot = last && alive(last.slot) ? last.slot : R.units.findIndex((u, i) => alive(i));
   if (slot < 0) return;
   S.actions.push({ id: ++S.seq, slot, key: last && last.slot === slot ? last.key : '', target: last ? last.target : 'center', crit: '0' });
 }
@@ -1277,7 +1280,7 @@ function render() {
       R.steps.length ? h('ol', { class: 'acts' }, R.steps.map((s, i) => actRow(R, s, i))) : h('p', { class: 'empty card' }, '還沒有行動。加一筆就會算出傷害。'),
       R.steps.length ? h('p', { class: 'after' }, '全部打完後：氣魄 ', h('b', null, R.syncBuff), '・拍組倒數 ', h('b', null, R.syncCd)) : null,
       h('div', { class: 'addrow' },
-        h('button', { type: 'button', class: 'btn is-main', 'data-fk': 'acts:add', disabled: !R.units.some(Boolean), onclick: () => { addAction(R); render(); } }, '加一筆行動'),
+        h('button', { type: 'button', class: 'btn is-main', 'data-fk': 'acts:add', disabled: !R.units.some(u => u && !u.ko), onclick: () => { addAction(R); render(); } }, '加一筆行動'),
         h('button', { type: 'button', class: 'btn', 'data-fk': 'acts:clear', disabled: !S.actions.length, onclick: () => undoable('acts', `已清空 ${S.actions.length} 筆行動。`, () => { S.actions = []; }) }, '清空')),
       undoNote('acts')),
     tally(R)));

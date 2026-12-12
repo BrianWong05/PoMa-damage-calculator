@@ -464,4 +464,38 @@ t('鎮魂之掃墓可直接試算，開放條件只在尚未達成時提示', ()
   assert.doesNotMatch(String(unlocked.warn), /尚未開放/);
 });
 
+t('行動中瀕死退場：之後的招式吃到火夏的被動，前面的行動不受影響', () => {
+  const arezu = require('../data/pairs/10312400000');
+  const BALL = 'm247';
+  const input = ctx({ round: 1, rules: [], pairs: { ...PAIRS, [arezu.id]: arezu },
+    team: [{ pairId: arezu.id }, { pairId: BEA }, { pairId: KORRINA }],
+    actions: [{ slot: 1, key: CROSS }, { slot: 0, key: BALL }, { slot: 1, key: 'faint' }, { slot: 0, key: BALL },
+      { slot: 2, key: 'faint' }, { slot: 0, key: BALL }, { slot: 1, key: CROSS }] });
+  const r = M.run(input), s = r.steps;
+  // 彩豆第 3 筆才退場：第 1 筆照常行動，選單也照當下列出招式
+  assert.ok(s[0].dmg > 0);
+  assert.ok(s[0].opts.some(o => o.key === CROSS));
+  assert.deepStrictEqual(s[0].alive, [true, true, true]);
+  assert.strictEqual(s[2].opt.kind, 'faint');
+  assert.ok(s[2].events.some(e => /陷入瀕死/.test(e)));
+  // 第一個隊友退場：下次特殊增強 +10；第二個退場：只剩火夏，能力和威力再加成
+  assert.ok(s[3].dmg > s[1].dmg, `${s[3].dmg} > ${s[1].dmg}`);
+  assert.ok(s[5].dmg > s[3].dmg, `${s[5].dmg} > ${s[3].dmg}`);
+  assert.deepStrictEqual(s[5].alive, [true, false, false]);
+  assert.strictEqual(r.units[0].lastSurvivor, true);
+  assert.strictEqual(r.startSurvivor[0], false);
+  // 已退場的拍組不能再行動
+  assert.strictEqual(s[6].opt, null);
+  assert.strictEqual(s[6].dmg, 0);
+  assert.match(String(s[6].warn), /瀕死/);
+  // 開場就勾瀕死的不會再退場一次，也不會多觸發被動
+  input.allies = [{}, { ko: true }, {}];
+  input.actions = [{ slot: 1, key: 'faint' }, { slot: 0, key: BALL }];
+  const again = M.run(input);
+  assert.strictEqual(again.steps[0].opt, null);
+  assert.match(String(again.steps[0].warn), /瀕死/);
+  input.actions = [{ slot: 0, key: BALL }];
+  assert.strictEqual(again.steps[1].dmg, M.run(input).steps[0].dmg);
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);
