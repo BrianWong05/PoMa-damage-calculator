@@ -417,4 +417,21 @@ t('傷害挑戰依弱點與在場數計算，門票及道館規則不套用', ()
   assert.strictEqual(challenge(3, 'fire').total, 0);
 });
 
+t('傷害挑戰：特殊規則接到引擎；防禦和特防的下降抗性都是 5', () => {
+  const run = (key, challenge, foe) => M.run(ctx({ mode: 'challenge', challenge: { count: 1, weak: 'fighting', def: 83, spd: 83, ...challenge },
+    foes: { center: foe || {} }, actions: [{ slot: key === CROSS ? 1 : 2, key }] }));
+  const AURA = 'm6185';   // 可爾妮的特殊招式
+  const plain = run(CROSS, {});
+  const ruled = run(CROSS, { rule: 'P80' });
+  assert.deepStrictEqual(ruled.base.rules, ['E', 'P80']);
+  assert.ok(Math.abs(ruled.total - plain.total * 0.2) <= 1, `${ruled.total} vs ${plain.total}`);
+  assert.strictEqual(run(CROSS, { rule: 'A80' }).total, plain.total);
+  // 防禦 −6：抗性 5 是 83 → 64（×1.30），沒有抗性是 83 → 45（×1.84）
+  const defDrop = run(CROSS, {}, { def: -6 }).total / plain.total;
+  assert.ok(defDrop > 1.25 && defDrop < 1.35, String(defDrop));
+  const spBase = run(AURA, {}).total;
+  const spdDrop = run(AURA, {}, { spd: -6 }).total / spBase;
+  assert.ok(spdDrop > 1.25 && spdDrop < 1.35, String(spdDrop));
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);

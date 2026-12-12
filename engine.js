@@ -34,6 +34,10 @@
     A: '特殊攻擊傷害０', B: '未陷入異常／妨害時傷害０', C: '我方計量槽上限－2',
     N: '只受一般屬性或效果絕佳的傷害', S: '效果絕佳的傷害＋50%', E: '非效果絕佳的傷害０',
     P: '物理攻擊傷害０',   // 第 5 次道館的資料裡沒有這一條，傷害計算頁可以自己加
+    // 傷害激鬥（傷害計算頁的傷害挑戰模式）每一關一條：遊戲文字 score_attack_battle_rule_5060_*、damage_challenge_rule_*
+    P80: '物理攻擊傷害－80%', A80: '特殊攻擊傷害－80%', M80: '招式傷害－80%', Y80: '拍組招式及拍組極巨化招式傷害－80%',
+    B80: '未陷入異常／妨害時傷害－80%', T80: '沒有邪惡組織標籤的拍組傷害－80%',
+    I: '對手不會陷入異常／畏縮／混亂／束縛', F: '場地效果永續',
   };
 
   // 不確定的機制：預設值 + 可選值 + 可信度
@@ -213,8 +217,10 @@
     const [potHp, potOther] = (pair.rarity || 5) === 5 ? [5, 2] : [2, 1];
     add({ hp: potHp * potLv, atk: potOther * potLv, def: potOther * potLv, spa: potOther * potLv, spd: potOther * potLv, spe: potOther * potLv });
     if (slot.exRole && exRole) add(EX_ROLE_STATS[exRole] || {});
-    const formFlat = { ...flat };   // 潛力＋EX 體系：超級進化的倍率連這一段一起乘（見 megaStat）
     if (slot.extra) add(slot.extra);
+    // 潛力＋EX 體系＋裝備（＝遊戲隊伍畫面的能力值）：超級進化的倍率連這一段一起乘（見 megaStat），石盤和主題技能之後才加。
+    // 裝備也乘：影片實測（莎莉娜（2026）裝備攻擊 +80，超級進化後的光霞和兩次拍組招式都要 (444＋40＋80)×1.2 才對到個位數）。
+    const formFlat = { ...flat };
     const gridSel = new Set(slot.grid || []);
     const gridPower = {};        // moveId → 威力加成
     const gridAccuracy = {};
@@ -225,7 +231,7 @@
       if (cell.kind === 'stat') flat[cell.stat] += cell.value;
       else if (cell.kind === 'power') gridPower[cell.moveId] = (gridPower[cell.moveId] || 0) + cell.value;
       else if (cell.kind === 'accuracy') gridAccuracy[cell.moveId] = (gridAccuracy[cell.moveId] || 0) + cell.value;
-      else if (cell.kind === 'passive' && cell.effect) gridPassives.push({ ...cell.effect, name: cell.name, moveId: cell.moveId || null, fromGrid: true });
+      else if (cell.kind === 'passive' && cell.effect) gridPassives.push({ ...cell.effect, name: cell.name, desc: cell.desc, moveId: cell.moveId || null, fromGrid: true });
       else if (cell.kind === 'learn') gridLearn.push(cell.moveId);
     }
     // 招式：學院拍組這類可以從石盤學招式的，slot.moves 指定要帶哪 4 招
@@ -287,6 +293,7 @@
     const gym = setup.gym;
     const { leader, enemies, mech } = buildEnemies(gym, setup.leader, setup.round, setup.enemyStart, cfg);
     const rules = new Set(rulesFor(gym, leader, setup.round, setup.ruleSet));
+    if (rules.has('F')) cfg.fieldSec = Infinity;   // 場地效果永續
     const extra = setup.round >= 4;
     const tickets = extra ? clamp(setup.tickets || 3, 1, 3) : 3;
     const tk = gym.tickets[tickets - 1];
@@ -370,6 +377,7 @@
   function fire(state, unit, on, ctx) {
     const seenTeamOnce = state._teamOnce || (state._teamOnce = new Set());
     for (const p of unit.passives) {
+      if (ctx.reentry && /首次上場時/.test(p.desc || '')) continue;
       for (const tr of p.triggers || []) {
         if (tr.on !== on) continue;
         if (tr.first && ctx.notFirst) continue;
@@ -418,6 +426,7 @@
   }
 
   function note(state, text) { state.events.push(text); }
+  const secText = sec => (sec === Infinity ? '永續' : `${sec} 秒`);
   // 動畫時間：只在我方行動的效果階段累積（開場和對手行動不算）
   const FX_LABEL = { passive: '被動提示', field: '鬥陣／領域／天氣', statUp: '我方能力上升', statDown: '對手能力下降', syncCd: '減拍', buff: '下次增強類', status: '異常／爆擊／抵抗', other: '其他效果', mega: '超級進化' };
   const FX_KEY = { passive: 'fxPassive', field: 'fxField', statUp: 'fxStatUp', statDown: 'fxStatDown', syncCd: 'fxSyncCd', buff: 'fxBuff', status: 'fxStatus', other: 'fxOther', mega: 'fxMega' };
@@ -565,7 +574,7 @@
           const ext = fieldExt(state, 'circle', ef.key);
           // 不同的鬥陣可以同時存在、倍率相乘；同一種鬥陣重新設定時重新計時
           state.field.circles[ef.key] = { key: ef.key, name: ef.name, cat: ef.cat, tag: ef.tag, level, by: actor.idx, until: state.t + state.cfg.fieldSec + ext };
-          note(state, `${src}${ef.name}（${ef.tag} ${level} 對，${state.cfg.fieldSec + ext} 秒）`);
+          note(state, `${src}${ef.name}（${ef.tag} ${level} 對，${secText(state.cfg.fieldSec + ext)}）`);
           const fieldCtx = { ...ctx, actor, fieldKey: ef.key, notFirst: false };
           fire(state, actor, 'selfSetCircle', fieldCtx);
           fireAll(state, 'teamSetCircle', fieldCtx);
@@ -605,7 +614,7 @@
           if (chance < 1 && state.cfg.chanceAssume !== 'apply') { note(state, `${src}${STATUS_ZH[ef.kind]}機率 ${Math.round(chance * 100)}%，假設沒有發生`); break; }
           let any = false;
           for (const e of enemiesFor(state, ef.who, ctx)) {
-            if (e.statusImmune.has(ef.kind)) { note(state, `${src}${e.mon}不會陷入${STATUS_ZH[ef.kind]}`); continue; }
+            if (e.statusImmune.has(ef.kind) || (state.rules.has('I') && [...ABNORMAL, 'flinch', 'confusion', 'trap'].includes(ef.kind))) { note(state, `${src}${e.mon}不會陷入${STATUS_ZH[ef.kind]}`); continue; }
             if (e.nullUntil > state.t) { note(state, `${src}${e.mon}處於無效化狀態，不會陷入${STATUS_ZH[ef.kind]}`); continue; }
             const live = liveStatus(e, state.t);
             if (live.includes(ef.kind) || (ABNORMAL.includes(ef.kind) && live.some(k => ABNORMAL.includes(k)))) continue;
@@ -964,6 +973,10 @@
       if (kind === 'move' && ms.sunscreen && state.setup.round >= ms.sunscreen && f.weather && f.weather.key === 'sunny') mul(0.5, '對手：晴天時攻擊招式威力↓５');
       if (state.cheer && cfg.cheerMode === 'multiply') mul(1.5, '聲援');
       if (state.rules.has('S') && se && cfg.seRuleMode === 'multiply') mul(1.5, '規則：效果絕佳＋50%');
+      for (const [code, hit] of [['P80', move.cat === 'phys'], ['A80', move.cat === 'spec'], ['M80', kind === 'move'], ['Y80', kind === 'sync' || kind === 'max'],
+        ['B80', !liveStatus(e, state.t).length], ['T80', !(unit.pair.tags || []).includes('邪惡組織')]]) {
+        if (hit && state.rules.has(code)) mul(0.2, '規則：' + RULE_ZH[code]);
+      }
       if (gearPct && cfg.gearMode === 'separate') mul(1 + gearPct / 100, '裝備技能');
       return { m, parts };
     }
@@ -1202,7 +1215,8 @@
     const cfg = state.cfg;
     // 超級進化：在第一次拍組招式之前自動發生，這次拍組招式就吃得到超級進化的能力值
     state.anim = { parts: {}, passives: new Set() };
-    if (kind === 'sync' && u.pair.megaScale && !u.mega) { u.mega = true; note(state, `${u.name}超級進化`); addAnim(state, 'mega'); }
+    const megaNow = kind === 'sync' && u.pair.megaScale && !u.mega;
+    if (megaNow) { u.mega = true; note(state, `${u.name}超級進化`); addAnim(state, 'mega'); }
     // beforeSync（小春（2026）的「首次使出拍組招式時拍組太晶化」）：也在拍組招式打出去之前發生。
     // 遊戲畫面裡對手還沒受傷，太晶化和「拍組太晶化中５種能力↑」的被動就跳出來了。
     if (kind === 'sync') fire(state, u, 'beforeSync', { actor: u, kind, move, notFirst: u.firstSyncDone });
@@ -1343,6 +1357,10 @@
       if (syncZone) fireZoneTriggers(state, u, move.type);
       if (first) applyEffects(state, u, move.afterSync, ctx);
       fire(state, u, 'afterSync', { ...ctx, notFirst: !first });
+      // 用拍組招式超級進化之後，自己「上場時」的效果再發揮一次（寫「首次上場時」的不會），在拍組倒數重設之後。
+      // 依據：影片實測（莎莉娜（2026）第一次拍組招式打完，檢查儀容！、威風凜凜的忍者、上場時物理／特殊增強５ 都再跳出來，
+      // 卡洛斯鬥陣重新出現，下次物理招式威力增強多 5 階，第二次拍組招式也提早 3 次行動就能用）。
+      if (megaNow) fire(state, u, 'battleStart', { ...ctx, reentry: true });
       for (const o of state.units) if (o && o !== u) fire(state, o, 'allyAfterSync', ctx);
       u.firstSyncDone = true;
       for (const m of u.moves) if (m.lockedUntilOwnSync) u.open[m.id] = true;
@@ -1606,7 +1624,7 @@
       note(state, `${src}${TYPE_ZH[type]}領域保留較長的剩餘時間`);
     } else {
       state.field.zone = { type, ex, until: state.t + duration };
-      note(state, `${src}${ex ? 'ＥＸ' : ''}${TYPE_ZH[type]}領域（${bonus ? '延長 ' + bonus : duration} 秒）`);
+      note(state, `${src}${ex ? 'ＥＸ' : ''}${TYPE_ZH[type]}領域（${bonus ? '延長 ' + bonus + ' 秒' : secText(duration)}）`);
     }
     if (!bonus) fireZoneTriggers(state, actor, type);
     return true;

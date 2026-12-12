@@ -98,6 +98,62 @@ t('規則 P：物理招式和物理拍組招式 0 傷害，特殊招式照常', 
   assert.ok(E.RULE_ZH.P);
 });
 
+// 傷害激鬥每一關一條規則（brybry proto DamageChallengeQuestSetting.damageChallengeRule），遊戲文字在 lsd champion_battle_rule：
+// score_attack_battle_rule_5060_003／004／010／011、damage_challenge_rule_6060_001／002、8030_001、8090_001。
+// 第四支校正影片（特殊攻擊 −80%）裡洛奇亞的特殊攻擊和特殊拍組招式都被減。
+t('傷害激鬥規則：各種「傷害減少８０％」只乘在該減的攻擊上（×0.2）', () => {
+  const ph = { id: 8, name: '物理', group: 'move', type: 'fighting', cat: 'phys', power: 100, acc: 100, gauge: 2, target: 'opp1' };
+  const sp = { id: 9, name: '特殊', group: 'move', type: 'fighting', cat: 'spec', power: 100, acc: 100, gauge: 2, target: 'opp1' };
+  const mx = { id: 10, name: '極巨', group: 'max', type: 'fighting', cat: 'spec', power: 100, target: 'opp1' };
+  const run = (rule, tags, ailing) => {
+    const pair = testPair(ph, { tags: tags || [] }); pair.moves.push(sp);
+    const st = battle(pair);
+    const u = st.units[0]; u.base.atk = u.base.spa = 600;
+    if (rule) st.rules.add(rule);
+    if (ailing) st.enemies.center.status.paralysis = { until: Infinity, acts: Infinity };
+    return Object.fromEntries([['ph', ph], ['sp', sp], ['sync', pair.sync], ['max', mx]].map(([k, m]) => [k, E.calcDamage(st, u, m, 'center', { forceCrit: false }).max]));
+  };
+  const base = run(null);
+  const cut = (rule, reduced, tags, ailing) => {
+    const got = run(rule, tags, ailing);
+    for (const k of Object.keys(base)) {
+      const want = reduced.includes(k) ? base[k] * 0.2 : base[k];
+      assert.ok(Math.abs(got[k] - want) <= 1, `${rule} ${k}：${got[k]}，應該約 ${want}`);
+    }
+  };
+  cut('P80', ['ph', 'sync']);   // 測試拍組的拍組招式是物理
+  cut('A80', ['sp', 'max']);
+  cut('M80', ['ph', 'sp']);
+  cut('Y80', ['sync', 'max']);
+  cut('B80', ['ph', 'sp', 'sync', 'max']);
+  cut('B80', [], null, true);   // 對手麻痺中就不減
+  cut('T80', ['ph', 'sp', 'sync', 'max']);
+  cut('T80', [], ['邪惡組織']);
+  for (const c of ['P80', 'A80', 'M80', 'Y80', 'B80', 'T80', 'F', 'I']) assert.ok(E.RULE_ZH[c], c);
+});
+
+t('傷害激鬥規則：對手不會陷入異常狀態、畏縮狀態、混亂狀態和束縛狀態', () => {
+  const mv = { id: 11, name: '全部', group: 'move', type: 'electric', cat: 'status', power: 0, acc: 0, gauge: 1, target: 'opp1',
+    onUse: ['paralysis', 'flinch', 'confusion', 'trap'].map(kind => ({ op: 'status', who: 'hitTargets', kind, chance: 1 })) };
+  const statuses = rule => {
+    const st = battle(testPair(mv));
+    if (rule) st.rules.add(rule);
+    E.act(st, { slot: 0, kind: 'move', moveId: 11, target: 'center' });
+    return Object.keys(st.enemies.center.status).sort();
+  };
+  assert.deepStrictEqual(statuses(null), ['confusion', 'flinch', 'paralysis', 'trap']);
+  assert.deepStrictEqual(statuses('I'), []);
+});
+
+t('傷害激鬥規則：場地效果永續，領域不會結束', () => {
+  const mv = { id: 12, name: '領域', group: 'move', type: 'fighting', cat: 'status', power: 0, acc: 0, gauge: 1, target: 'self', onUse: [{ op: 'zone', type: 'fighting' }] };
+  const gym = { ...G, leaders: G.leaders.map(l => (l.key === 'brock' ? { ...l, rules: [[['F']]] } : l)) };
+  const st = battle(testPair(mv), { gym });
+  const r = E.act(st, { slot: 0, kind: 'move', moveId: 12 });
+  assert.strictEqual(st.field.zone.until, Infinity);
+  assert.ok(!r.events.join('').includes('Infinity'), r.events.join(' / '));
+});
+
 t('規則 B：對手沒有異常／妨害時 0 傷害，混亂後有傷害', () => {
   const mv = { id: 6, name: '物理', group: 'move', type: 'fighting', cat: 'phys', power: 100, acc: 100, gauge: 2, target: 'opp1' };
   const st = battle(testPair(mv), { round: 8 }); // 小剛額外對戰 5 = B＋
@@ -1135,6 +1191,7 @@ t('超級進化的倍率乘在等級能力值＋潛力＋EX 體系上，石盤�
   assert.deepStrictEqual(megaAtk({}), [475, 422]);                               // (356＋40)×1.2、(312＋40)×1.2
   assert.strictEqual(megaAtk({ exRole: true })[0], 523);                         // (356＋40＋40)×1.2
   assert.strictEqual(megaAtk({ grid: atkCells.map(c => c.cell) })[0], 515);      // 475＋40
+  assert.strictEqual(megaAtk({ extra: { atk: 80 } })[0], 571);                   // 裝備也一起乘：(356＋40＋80)×1.2
 });
 
 t('拍組太晶化：太晶屬性的寶可夢招式 ×1.5（太晶招式和拍組招式不變），小春（2026）的５種能力 ×1.1 乘在加總後的能力值上', () => {
@@ -1342,6 +1399,82 @@ t('影片校正：傷害挑戰的 20 個行動，厄鬼椪和頑皮雷彈的每�
     assert.strictEqual(r.hits.length, Object.keys(video).length, `第 ${i + 1} 個行動的目標數`);
     for (const h of r.hits) {
       const [dmg, roll] = video[h.pos], max = o.noCrit ? h.d.noCrit.max : h.d.crit.max;
+      assert(Math.abs(max * roll - dmg) <= 2, `第 ${i + 1} 個行動 ${h.pos}：影片 ${dmg}，引擎 ${max} × ${roll} ＝ ${Math.round(max * roll)}`);
+    }
+  });
+});
+
+// 第三支校正影片（激鬥 惡×3 vs 青綠，對手弱惡、防禦／特防 83、下降抗性 5，規則「沒有效果絕佳時傷害 0」，所以小優的傷害都是 0）：
+// 瑪俐（競技服）Lv200 超覺醒、小優（2025）Lv180、莎莉娜（2026）Lv200，都是 6★EX＋EX 體系、招式等級 5。
+// 裝備（三件都有「惡」標籤）：手環 HP 全滿時技+5%；頭帶 HP 全滿時技+5%、+4%，物理B技+2%；胸針 要害時技+3%、物理技+3%、天氣／場地／領域變化時技+2%。
+// 「技」只算寶可夢招式、「B技」只算拍組招式（和第一支影片一樣）：莎莉娜招式 14＋3＋3（＋2）、拍組招式 2；瑪俐吃手環和胸針，招式 5＋3＋3（＋2）、拍組招式 0。
+// 這支影片確認了三件事：超級進化的 ×1.2 連裝備能力值一起乘；拍組招式超級進化後「上場時」的效果再發揮一次（檢查儀容！、
+// 威風凜凜的忍者、上場時物理／特殊增強５ 都再跳出來，卡洛斯鬥陣重新出現）；瑪俐的極巨化招式打全體也不減傷。
+t('影片校正：激鬥 惡×3 的 19 個行動，莎莉娜（2026）超級進化前後和瑪俐的每一下傷害都和遊戲畫面一致', () => {
+  const ids = ['10245800000', '10243410000', '10130410000'];
+  const pairs = Object.fromEntries(ids.map(id => [id, require(`../data/pairs/${id}.js`)]));
+  const grid = (id, list) => pairs[id].grid.filter(c => list.includes(c.cell % 1000)).map(c => c.cell);
+  const foe = { hp: 9e11, atk: 1, spa: 1, def: 83, spd: 83, spe: 1 }, npc = mon => ({ trainer: '青綠', mon, moves: [] });
+  const gym = {
+    ...G,
+    rounds: G.rounds.map((r, i) => (i === 4 ? { ...r, center: foe, side: foe } : r)),
+    leaders: [{ key: 'dc', name: '激鬥', weakKey: 'dark', typeKey: 'psychic', rules: [[], [], [], [], []], npcs: { left: npc('呆殼獸'), center: npc('胡地'), right: npc('耿鬼') } }],
+    tickets: G.tickets.map(k => ({ ...k, time: '3:00', buff: '0' })),
+    mechanics: { dc: { defMit: 5, spdMit: 5 } }, enemyMoveFx: {},
+  };
+  const st = E.createBattle({
+    gym, leader: 'dc', round: 5, tickets: 2, pairs,
+    config: { critAssume: 'hit', enemyMode: 'manual' },
+    team: [
+      { pairId: ids[0], level: 200, moveLevel: 5, sa: 5, ex6: true, exRole: true, lucky: 'adrenaline1', extra: { hp: 75, atk: 80, spa: 20 },
+        grid: grid(ids[0], [0, 1, 2, 3, 4, 5, 7, 10, 14, 18, 20, 21, 23, 26, 44, 45, 48, 51]) },
+      { pairId: ids[1], level: 180, moveLevel: 5, ex6: true, exRole: true, lucky: 'headStart1', extra: { hp: 20, spa: 65, spd: 25 },
+        grid: grid(ids[1], [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 16, 33, 35, 38, 48, 49]) },
+      { pairId: ids[2], level: 200, moveLevel: 5, ex6: true, exRole: true, lucky: 'superPowered3', extra: { hp: 95, atk: 80, spa: 85, spd: 25 },
+        grid: grid(ids[2], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 17, 18, 21, 35, 37, 40, 43, 44, 46, 48, 49, 51, 52]) },
+    ],
+  });
+  const setGear = slot => {
+    const u = st.units[slot], zone = st.field.zone ? 2 : 0;
+    u.gearPct = slot === 2 ? 14 + 3 + 3 + zone : slot === 0 ? 5 + 3 + 3 + zone : 0;
+    u.gearSyncPct = slot === 2 ? 2 : 0;
+  };
+  const sleep = pos => { st.enemies[pos].status.sleep = { until: Infinity, acts: Infinity }; };
+  const wake = pos => { delete st.enemies[pos].status.sleep; };
+  const M = 0, GL = 1, S = 2;
+  // [位置, 招式 id／'sync'／'max', 目標, 影片的 { 目標: [傷害, 亂數] }, 這一下之前的狀態（照影片）]
+  const steps = [
+    [GL, 12435, null, null],
+    [S, 6225, 'center', { left: [37137, 0.98], center: [37895, 1.00], right: [36758, 0.97] }],
+    [M, 12451, null, null],
+    [M, 'sync', 'left', { left: [80858, 0.96] }],
+    [S, 6226, 'left', null],
+    [GL, 6144, 'left', null],
+    [M, 44, 'right', { right: [51364, 0.96] }],
+    [GL, 12435, null, null, () => sleep('right')],               // 咬住讓右邊睡著
+    [GL, 'sync', 'right', null],
+    [M, 44, 'left', { left: [126404, 0.90] }],
+    [S, 6227, 'center', { left: [3618743, 0.94], center: [2264174, 0.91], right: [2338817, 0.94] }, () => { wake('right'); sleep('left'); }],
+    [GL, 6144, 'right', null],
+    // 第一次拍組招式：字幕還是「ゲッコウガの」，但傷害已經是超級進化的能力值（和第二次拍組招式的比值只有這樣才對得上）
+    [S, 'sync', 'center', { left: [441066, 1.00], center: [432244, 0.98], right: [401370, 0.91] }],
+    [M, 6181, 'center', { left: [462167, 0.90], center: [318382, 0.93], right: [462167, 0.90] }, () => wake('left')],
+    [S, 6227, 'center', { left: [8645159, 1.00], center: [5648170, 0.98], right: [8472255, 0.98] }],
+    [M, 'max', 'center', { left: [469421, 0.97], center: [454903, 0.94], right: [469421, 0.97] }],
+    [S, 11305, null, null],
+    [M, 6181, 'center', { left: [616494, 0.97], center: [402522, 0.95], right: [572005, 0.90] }],
+    [S, 'sync', 'center', { left: [1830792, 0.99], center: [1812299, 0.98], right: [1849285, 1.00] }],
+  ];
+  steps.forEach(([slot, mv, target, video, before], i) => {
+    if (before) before();
+    setGear(slot);
+    const a = mv === 'sync' || mv === 'max' ? { slot, kind: mv, target } : mv === 12451 ? { slot, kind: 'move', moveId: mv, allyTarget: S } : { slot, kind: 'move', moveId: mv, target };
+    const r = E.act(st, a);
+    assert.deepStrictEqual(r.warn.filter(w => !w.includes('要害機率')), [], `第 ${i + 1} 個行動不該有警告`);
+    if (!video) return;
+    assert.strictEqual(r.hits.length, Object.keys(video).length, `第 ${i + 1} 個行動的目標數`);
+    for (const h of r.hits) {
+      const [dmg, roll] = video[h.pos], max = h.d.crit.max;
       assert(Math.abs(max * roll - dmg) <= 2, `第 ${i + 1} 個行動 ${h.pos}：影片 ${dmg}，引擎 ${max} × ${roll} ＝ ${Math.round(max * roll)}`);
     }
   });

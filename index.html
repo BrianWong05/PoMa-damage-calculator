@@ -402,6 +402,7 @@ const arr = v => (Array.isArray(v) ? v : []);
 const blankSlot = id => ({ pairId: id, level: 200, moveLevel: 5, sa: 0, ex6: true, exRole: !!PAIRS[id]?.exRole, potential: 0, lucky: '', gearPct: 0, gearSyncPct: 0, grid: [], extra: {}, moves: [] });
 const blankFoes = () => Object.fromEntries(POS.map(p => [p, { rebuff: {} }]));
 const RULE_ORDER = ['S', 'N', 'P', 'A', 'E', 'B', 'C'];   // 特殊規則在選單裡的順序（引擎 RULE_ZH 的代碼）
+const CHALLENGE_RULES = ['P80', 'A80', 'I', 'B80', 'M80', 'Y80', 'F', 'T80'];   // 傷害激鬥的規則（照遊戲資料的編號順序）
 // 「我的隊伍」在 teams.html 管理，另外存，全部重設不會刪掉：[{ id, name, team: [培養|null ×3] }]。這一頁只讀，用來套用
 const TEAMS_KEY = 'gym5-calc-teams-v1';
 const savedTeams = () => arr(readJSON(TEAMS_KEY)).filter(x => x && typeof x.id === 'string' && typeof x.name === 'string' && Array.isArray(x.team));
@@ -418,6 +419,7 @@ function shape(d) {
       count: d.challenge?.count === 3 ? 3 : 1,
       def: Math.max(1, Math.min(9999, Number(d.challenge?.def) || 83)),
       spd: Math.max(1, Math.min(9999, Number(d.challenge?.spd) || 83)),
+      rule: CHALLENGE_RULES.includes(d.challenge?.rule) ? d.challenge.rule : '',
     },
     leader: G.leaders.some(l => l.key === d.leader) ? d.leader : G.leaders[0].key,
     round: Math.min(G.rounds.length, Math.max(1, Number(d.round) || 7)),
@@ -1213,10 +1215,11 @@ function render() {
             v => { S.challenge.weak = v; }, '選擇弱點', 2),
           sel('challenge:count', '對手數量', S.challenge.count, [[1, '單體'], [3, '三體']], v => { S.challenge.count = Number(v); }, true),
           ...[['def', '防禦'], ['spd', '特防']].map(([k, label]) => grp(label, numIn('challenge:' + k, label, S.challenge[k], 1, 9999, v => { S.challenge[k] = v; }))),
+          sel('challenge:rule', '傷害激鬥規則', S.challenge.rule, [['', '無特殊規則'], ...CHALLENGE_RULES.map(c => [c, E.RULE_ZH[c]])], v => { S.challenge.rule = v; }, true),
         ] : [sel('battle:leader', '館主', S.leader, G.leaders.map(l => [l.key, l.name]), v => { S.leader = v; S.ruleSet = 0; S.rules = null; S.foes = blankFoes(); }, true),
         sel('battle:round', '輪數', S.round, G.rounds.map(r => [r.n, r.stage]), v => { S.round = Number(v); S.ruleSet = 0; S.rules = null; }, true),
         S.round >= 4 ? sel('battle:tickets', '門票', S.tickets, G.tickets.map(t => [t.n, `${t.n} 張券・氣魄 +${t.buff}`]), v => { S.tickets = Number(v); }, true) : null]),
-      S.mode === 'challenge' ? h('p', { class: 'sec-note' }, '只有命中弱點才會造成傷害。防禦與特防預設為比較用估值，可自行調整。') : rulesLine(R),
+      S.mode === 'challenge' ? h('p', { class: 'sec-note' }, '只有命中弱點才會造成傷害。防禦與特防預設為比較用估值，可自行調整。防禦和特防被降時的下降抗性是 5。') : rulesLine(R),
       h('div', { class: 'trio' }, POS.filter(p => S.mode === 'gym' || R.foes[p].present).map(p => foeCard(R, p)))),
     h('section', { class: 'sec', 'aria-label': '我方' },
       h('div', { class: 'sec-h' }, h('h2', null, '我方'), teamPicker()),

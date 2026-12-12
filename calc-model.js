@@ -135,6 +135,7 @@
   /* ctx = {
    *   gym, pairs, team, leader, round, tickets, cheer, ruleSet, config,
    *   rules:  [ 'A', 'N', 'S', … ]（引擎 RULE_ZH 的代碼；沒填就照這一輪的規則）,
+   *   mode:'challenge' 時另有 challenge: { weak, count:1|3, def, spd, rule?（傷害激鬥的規則代碼） },
    *   foes:   { left|center|right: { present, hpPct, def, spd, rebuff:{屬性:階}, brkPhys, brkSpec, status } },
    *   allies: [ { atk, spa, tera?:true（開場就太晶化，不用等拍組招式） } ×3 ],
    *   field:  { syncBuff, weather, terrain, oppPhysDR, oppSpecDR, zone:'none'|'屬性'|'屬性+ex', circles:[ { region:'伽勒爾', cat:'phys'|'spec'|'def', level:1..3 } ] },
@@ -146,13 +147,14 @@
   function run(ctx) {
     const challenge = ctx.mode === 'challenge';
     if (challenge) {
-      const { weak, def, spd } = ctx.challenge;
+      const { weak, def, spd, rule } = ctx.challenge;
       const stats = { hp: Infinity, def, spd };
       const npcs = Object.fromEntries(POS.map(p => [p, { mon: '挑戰對手' }]));
       const gym = {
-        leaders: [{ key: 'challenge', weakKey: weak, npcs, rules: [[['E']]] }],
+        leaders: [{ key: 'challenge', weakKey: weak, npcs, rules: [[['E', ...(rule ? [rule] : [])]]] }],
         rounds: [{ center: stats, side: stats }],
-        mechanics: { challenge: { defMit: 0, spdMit: 0 } },
+        // 下降抗性：防禦、特防都是 5（校正影片 2–4）
+        mechanics: { challenge: { defMit: 5, spdMit: 5 } },
         tickets: Array(3).fill({ buff: 0, time: '3:00' }),
       };
       ctx = { ...ctx, gym, leader: 'challenge', round: 1, cheer: false, rules: null, ruleSet: 0 };

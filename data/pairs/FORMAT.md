@@ -36,7 +36,7 @@ All names and descriptions must be the official zh-TW strings from the brybry ls
     { tag: '伽勒爾', atk: 4, spe: 7 },                     // effect 40030001 atk (Attack and Sp. Atk, always), 40040001 spe, 40010001 hp
   ],
   stats: { hp: [7], atk: [7], def: [7], spa: [7], spd: [7], spe: [7] },   // Monster *Values arrays (levels 1,30,45,100,120,140,200)
-  megaScale: { atk: 110, def: 110, spa: 110, spd: 110, spe: 110 },      // only if the pair can mega evolve (MonsterVariation form 1); multiplies level stat + potential + EX role
+  megaScale: { atk: 110, def: 110, spa: 110, spd: 110, spe: 110 },      // only if the pair can mega evolve (MonsterVariation form 1); multiplies level stat + potential + EX role + gear (slot.extra); after the mega sync, the pair's 上場時 triggers fire again (not 首次上場時 ones)
   teraScale: 110,                                                       // only for a passive like 「拍組太晶化中５種能力↑１」 (stats ×1.1 while terastallized); multiplies the summed stat
   moves: [Move, Move, Move, Move],    // in-game slot order
   learnable: [Move, ...],             // ONLY for pairs that learn moves from the grid (Academy pairs): every learnable move
