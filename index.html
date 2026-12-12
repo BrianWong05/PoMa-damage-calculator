@@ -456,6 +456,10 @@ const arr = v => (Array.isArray(v) ? v : []);
 const blankSlot = id => ({ pairId: id, level: 200, moveLevel: 5, sa: 0, ex6: true, exRole: !!PAIRS[id]?.exRole, potential: 0, lucky: '', gearPct: 0, gearSyncPct: 0, grid: [], extra: {}, moves: [] });
 const blankFoes = () => Object.fromEntries(POS.map(p => [p, { rebuff: {} }]));
 const RULE_ORDER = ['S', 'N', 'P', 'A', 'E', 'B', 'C'];   // 特殊規則在選單裡的順序（引擎 RULE_ZH 的代碼）
+const SPARRING_PERIODS = {
+  '2026/12/12': { number: 27, stages: ['hop', 'n', 'nemona'] },
+  '2026/11/19': { number: 26, stages: ['tierno', 'cheren', 'marnie'] },
+};
 const CHALLENGE_RULES = ['P80', 'A80', 'I', 'B80', 'M80', 'Y80', 'F', 'T80'];   // 傷害激鬥的規則（照遊戲資料的編號順序）
 // 「我的隊伍」在 teams.html 管理，另外存，全部重設不會刪掉：[{ id, name, team: [培養|null ×3] }]。這一頁只讀，用來套用
 const TEAMS_KEY = 'gym5-calc-teams-v1';
@@ -1284,6 +1288,7 @@ function render() {
   const top = h('header', { class: 'top' }, h('h1', null, '傷害計算'),
     h('div', { class: 'top-a' }, h('a', { class: 'lnk', href: 'teams.html', 'data-fk': 'teams' }, '我的隊伍'),
       h('button', { type: 'button', class: 'btn', 'data-fk': 'reset', disabled: snap === freshSnap, onclick: reset }, '全部重設')));
+  const period = Object.keys(SPARRING_PERIODS).find(date => SPARRING_PERIODS[date].stages.includes(S.sparring.stage));
   let R;
   try {
     R = M.run({ mode: S.mode, challenge: S.challenge, sparringStage: S.sparring.stage, towerStage: S.mode === 'tower' ? PasioTowers.stage(S.tower.type, S.tower.floor) : null, gym: G, pairs: PAIRS, team: S.team, leader: S.leader, round: S.round, tickets: S.round >= 4 ? S.tickets : 3, cheer: S.cheer, ruleSet: S.ruleSet, rules: S.rules, config: S.seMode ? { ...S.config, seRuleMode: S.seMode } : S.config,
@@ -1311,9 +1316,10 @@ function render() {
           sel('challenge:count', '對手數量', S.challenge.count, [[1, '單體'], [3, '三體']], v => { S.challenge.count = Number(v); }, true),
           sel('challenge:rule', '傷害激鬥規則', S.challenge.rule, [['', '無特殊規則'], ...CHALLENGE_RULES.map(c => [c, E.RULE_ZH[c]])], v => { S.challenge.rule = v; }, true),
         ] : S.mode === 'sparring' ? [
-          h('span', { class: 'sec-note' }, '2026/12/12'),
+          sel('sparring:period', '激鬥訓練期數', period, Object.entries(SPARRING_PERIODS).map(([date, { number }]) => [date, `第 ${number} 次（${date}）`]),
+            date => { S.sparring.stage = SPARRING_PERIODS[date].stages[0]; S.sparring.foes = blankFoes(); S.open.foe = 'center'; }, true),
           sel('sparring:stage', '激鬥訓練關卡', S.sparring.stage,
-            Object.entries(M.SPARRING).map(([key, stage]) => [key, stage.trainer + '＆' + stage.mon]),
+            SPARRING_PERIODS[period].stages.map(key => [key, M.SPARRING[key].trainer + '＆' + M.SPARRING[key].mon]),
             v => { S.sparring.stage = v; S.sparring.foes = blankFoes(); S.open.foe = 'center'; }, true),
         ] : S.mode === 'tower' ? [
           actionPicker('tower:type', '屬性塔', S.tower.type,

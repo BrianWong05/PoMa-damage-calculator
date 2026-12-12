@@ -11,6 +11,9 @@
   const POS = ['left', 'center', 'right'];
   // PoMastersTool「傷害排名 激鬥訓練！」2026/12/12。三個中央對手的防禦與特防皆為 83。
   const SPARRING = {
+    tierno: { trainer: '提耶魯諾', mon: '鐵螯龍蝦', weak: 'fighting', count: 3, rule: '' },
+    cheren: { trainer: '黑連', mon: '酷豹', weak: 'bug', count: 1, rule: 'A80' },
+    marnie: { trainer: '瑪俐', mon: '頭巾混混', weak: 'fairy', count: 3, rule: 'M80' },
     hop: { trainer: '赫普', mon: '鋼鎧鴉', weak: 'fire', count: 3, rule: '' },
     n: { trainer: 'N', mon: '始祖大鳥', weak: 'water', count: 1, rule: 'I' },
     nemona: { trainer: '妮莫', mon: '巴布土撥', weak: 'psychic', count: 3, rule: 'P80' },
