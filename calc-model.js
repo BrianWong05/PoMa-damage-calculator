@@ -19,6 +19,7 @@
 
   // 這一格拍組能排進清單的行動
   function actionsOf(u) {
+    if (u.ko) return [];
     const out = u.moves.map(m => ({ key: 'm' + m.id, kind: 'move', moveId: m.id, move: E.moveInForm(u, m) }));
     if (u.sync) out.push({ key: 'sync', kind: 'sync', move: u.sync });
     if (u.max) out.push({ key: 'max', kind: 'max', move: u.max });
@@ -168,7 +169,7 @@
     // 對手不自己行動：引擎的「我方每 N 次行動，對手行動一次」設成 N＝Infinity，永遠輪不到
     const st = E.createBattle({
       gym: ctx.gym, leader: ctx.leader, round: ctx.round, tickets: ctx.tickets, cheer: ctx.cheer, ruleSet: ctx.ruleSet,
-      team: ctx.team, pairs: ctx.pairs, config: { ...(ctx.config || {}), damageRoll: 'min', enemyMode: 'actions', enemyEvery: Infinity }, enemyStart,
+      team: ctx.team, pairs: ctx.pairs, config: { ...(ctx.config || {}), previewBuddyMoves: true, damageRoll: 'min', enemyMode: 'actions', enemyEvery: Infinity }, enemyStart,
     });
     // 時間不走、計量槽用不完：每次引擎動過之後都撥回去
     const still = () => { st.t = 0; st.gauge = st.gaugeMax = Infinity; };
@@ -198,6 +199,7 @@
       if (typeof a.seNext === 'boolean') u.seNext = a.seNext;
       if (a.tera === true) E.terastallize(st, u);
     });
+    E.faintAllies(st, alliesIn.flatMap((a, i) => a && a.ko ? [i] : []));
     applyField(st, fieldIn);
     if (challenge) st.cheer = false;
     for (const p of POS) {
@@ -213,7 +215,7 @@
       const u = st.units[a.slot];
       // 手動太晶化要在列出招式之前：太晶化會換招式的形態，也可能改變場上狀態
       const teraBefore = !!(u && u.tera);
-      if (u && a.actor?.tera === true) E.terastallize(st, u);
+      if (u && !u.ko && a.actor?.tera === true) E.terastallize(st, u);
       const opts = u ? actionsOf(u) : [];
       const opt = opts.find(o => o.key === a.key) || opts[0] || null;
       const beforeField = readField(st);
@@ -261,7 +263,7 @@
     return {
       steps, foes, total, score: challenge ? total : E.scoreOf(ctx.gym, ctx.round, total), totalMax: POS.reduce((a, p) => a + st.enemies[p].maxHp, 0),
       base, profile, units: st.units, theme: st.theme, final: E.snapshot(st), syncCd: st.syncCd, syncBuff: st.syncBuff,
-      regionCount: Object.fromEntries(REGIONS.map(([, zh]) => [zh, st.units.filter(u => u && (u.pair.tags || []).includes(zh)).length])),
+      regionCount: Object.fromEntries(REGIONS.map(([, zh]) => [zh, st.units.filter(u => u && !u.ko && (u.pair.tags || []).includes(zh)).length])),
     };
   }
 

@@ -737,7 +737,7 @@ function allyCard(R, i) {
     onSelect: id => { setPair(i, id); focusNext = fk; render(); },
   })) : null;
   if (!u) return h('article', { class: 'unit card is-out', 'aria-label': `我方${SLOT_ZH[i]}` }, unitHead('ally', i, SLOT_ZH[i], '空位', '', open), open ? h('div', { class: 'unit-b' }, pairSel) : null);
-  const stat = k => u.base[k] + u.flat[k];
+  const stat = k => Math.floor(E.survivorStat(u, k, u.base[k] + u.flat[k]));
   const mine = M.actionsOf(u).filter(x => x.attack);
   const phys = mine.some(x => x.move.cat === 'phys'), spec = mine.some(x => x.move.cat === 'spec');
   const set = (k, v) => { slot[k] = v; };
@@ -747,6 +747,7 @@ function allyCard(R, i) {
   const lucky = [['', '（無）'], ...Object.entries(E.LUCKY).filter(x => x[1]).map(([k, v]) => [k, v.name]), ...(pair.luckyExclusive || []).map(x => [x.key, '專屬：' + x.name])];
   const body = [
     pairSel,
+    chk(`ally:${i}:ko`, '行動前已瀕死', !!o.ko, v => { o.ko = v; }),
     h('div', { class: 'chips' }, h('span', { class: 'chip' }, typeLabel(pair.type)), h('span', { class: 'chip' }, PairPicker.roleIcon(h, pair.role, E.ROLE_ZH[pair.role])), pair.exRole ? h('span', { class: 'chip' }, 'EX', PairPicker.exRoleIcon(h, pair.exRole, E.ROLE_ZH[pair.exRole])) : null),
     h('div', { class: 'stats' }, [['hp', 'HP'], ['atk', '攻擊'], ['spa', '特攻'], ['spe', '速度']].map(([k, t]) => h('span', null, t + ' ', h('b', null, fmt(stat(k)))))),
   ];
@@ -1146,7 +1147,7 @@ function actRow(R, s, idx) {
   const a = s.action, u = s.unit, opts = u ? M.actionsOf(u) : [], o = s.opt;
   const allies = R.units.map((unit, i) => {
     const pair = S.team[i] && PAIRS[S.team[i].pairId];
-    return { value: i, name: unit?.name || `${SLOT_ZH[i]}（空位）`, disabled: !unit && i !== a.slot,
+    return { value: i, name: unit?.name || `${SLOT_ZH[i]}（空位）`, disabled: (!unit || unit.ko) && i !== a.slot,
       icon: () => PairPicker.icon(h, pair), detail: () => [SLOT_ZH[i], pair?.mon].filter(Boolean).join('・') };
   });
   const moves = opts.map(x => {
@@ -1160,7 +1161,7 @@ function actRow(R, s, idx) {
   const mv = actionPicker(`act:${a.id}:key`, `第 ${idx + 1} 筆・招式`, o?.key, moves,
     v => { a.key = v; delete a.boosts; }, '選擇招式');
   const tg = o && o.pickFoe ? sel(`act:${a.id}:target`, `第 ${idx + 1} 筆・目標`, S.mode === 'challenge' && S.challenge.count === 1 ? 'center' : a.target || 'center', POS.filter(p => S.mode === 'gym' || R.foes[p].present).map(p => [p, `打${POS_ZH[p]}・${R.foes[p].mon}`]), v => { a.target = v; })
-    : o && o.pickAlly ? sel(`act:${a.id}:ally`, `第 ${idx + 1} 筆・對象`, a.ally == null ? a.slot : a.ally, [0, 1, 2].filter(i => R.units[i]).map(i => [i, `給${R.units[i].name}`]), v => { a.ally = Number(v); }) : null;
+    : o && o.pickAlly ? sel(`act:${a.id}:ally`, `第 ${idx + 1} 筆・對象`, a.ally == null ? a.slot : a.ally, [0, 1, 2].filter(i => R.units[i] && !R.units[i].ko).map(i => [i, `給${R.units[i].name}`]), v => { a.ally = Number(v); }) : null;
   // 要害機率是 0% 或 100% 時勾不勾都一樣，鎖住並顯示實際結果
   const pc = Object.values(s.hits).map(x => x.pCrit);
   const fixed = pc.length > 0 && (pc.every(p => p >= 1) || pc.every(p => p <= 0));

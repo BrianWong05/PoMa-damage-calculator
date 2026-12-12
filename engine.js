@@ -252,7 +252,7 @@
       if (L) passives.push({ ...L, fromLucky: true });
     }
     return {
-      idx, pair, slot, role, exRole, name: pair.short || pair.name,
+      idx, pair, slot, role, exRole, ko: false, lastSurvivor: false, name: pair.short || pair.name,
       base, flat, formFlat, gridPower, gridLearn,
       moveLevel: slot.moveLevel || 1, sa, gearPct: slot.gearPct || 0, gearSyncPct: slot.gearSyncPct || 0,
       moves, sync: pair.sync, max: pair.max || null, passives,
@@ -371,10 +371,11 @@
 
   // ───────────────────────── 被動觸發 ─────────────────────────
   function teamTagCount(state, tag) {
-    return state.units.filter(u => u && (u.pair.tags || []).includes(tag)).length;
+    return state.units.filter(u => alive(u) && (u.pair.tags || []).includes(tag)).length;
   }
 
   function fire(state, unit, on, ctx) {
+    if (!alive(unit)) return;
     const seenTeamOnce = state._teamOnce || (state._teamOnce = new Set());
     for (const p of unit.passives) {
       if (ctx.reentry && /首次上場時/.test(p.desc || '')) continue;
@@ -404,6 +405,21 @@
     }
   }
 
+  function alive(u) { return !!u && !u.ko; }
+
+  // Mark the whole batch before notifying survivors of each knockout.
+  function faintAllies(state, slots) {
+    const fallen = [...new Set(slots)].map(i => state.units[i]).filter(alive);
+    if (!fallen.length) return;
+    for (const unit of fallen) {
+      unit.ko = true;
+      note(state, unit.name + '陷入瀕死');
+    }
+    const survivors = state.units.filter(alive);
+    if (survivors.length === 1) survivors[0].lastSurvivor = true;
+    for (const actor of fallen) fireAll(state, 'allyFainted', { actor });
+  }
+
   function fireAll(state, on, ctx) {
     for (const u of state.units) if (u) fire(state, u, on, { ...ctx, self: ctx.actor === u });
   }
@@ -411,10 +427,10 @@
   // ───────────────────────── 效果 ─────────────────────────
   function unitsFor(state, actor, who, ctx) {
     if (who === 'self') return [actor];
-    if (who === 'allies') return state.units.filter(Boolean);
-    if (who === 'otherAllies') return state.units.filter(u => u && u !== actor);
+    if (who === 'allies') return state.units.filter(alive);
+    if (who === 'otherAllies') return state.units.filter(u => alive(u) && u !== actor);
     if (who === 'actingAlly') return ctx.actor ? [ctx.actor] : [];
-    if (who === 'allyTarget') return ctx.allyTarget != null && state.units[ctx.allyTarget] ? [state.units[ctx.allyTarget]] : [actor];
+    if (who === 'allyTarget') return ctx.allyTarget != null && alive(state.units[ctx.allyTarget]) ? [state.units[ctx.allyTarget]] : [actor];
     return [];
   }
   function enemiesFor(state, who, ctx) {
@@ -461,7 +477,7 @@
   }
   function fieldExt(state, field, key) {
     let sec = 0;
-    for (const u of state.units) if (u) for (const p of u.passives) for (const x of p.extends || []) {
+    for (const u of state.units) if (alive(u)) for (const p of u.passives) for (const x of p.extends || []) {
       if (x.field === field && (!x.key || x.key === key)) sec += x.sec;
     }
     return sec;
@@ -693,6 +709,9 @@
       case 'crit': return !!ctx.crit;
       case 'tera': return !!unit.tera;
       case 'anyTerrain': return !!state.field.terrain;
+      case 'lastSurvivor': return alive(unit) && unit.lastSurvivor;
+      case 'faintedAllies': return state.units.filter(u => u && u.ko).length === c.n;
+      case 'multipleAllies': return state.units.filter(alive).length >= 2;
       case 'ownSyncUsed': return !!unit.firstSyncDone;
       case 'specialBoost': return unit.upNext.spec > 0;
       case 'physBoost': return unit.upNext.phys > 0;
@@ -771,6 +790,7 @@
     const gearPct = kind === 'move' ? unit.gearPct : kind === 'sync' ? unit.gearSyncPct : 0;
     const br = { lines: [], zero: null };
     const L = (label, value) => br.lines.push([label, value]);
+    if (unit.ko) return { zero: '拍組已瀕死', min: 0, max: 0, avg: 0, lines: [] };
     if (!e || e.ko) return { zero: '目標已被打倒', min: 0, max: 0, avg: 0, lines: [] };
     move = moveInForm(unit, move);
     const type = opts.typeOverride || move.type;
@@ -808,7 +828,7 @@
       const ctx = { superEffective: se, crit: isCrit, targetEnemy: e, kind, notFirst: kind === 'sync' ? unit.firstSyncDone : !!unit.firstHitDone[move.id] };
       const push = (v, label) => { if (v) { add += v; parts.push(`${label} +${Math.round(v * 100)}%`); } };
       for (const u of state.units) {
-        if (!u) continue;
+        if (!alive(u)) continue;
         for (const p of u.passives) {
           for (const pw of p.power || []) {
             const who = pw.who || 'self';
@@ -919,6 +939,7 @@
       rawA += themeType;
       // teraScale 是被動技能「拍組太晶化中５種能力↑」的倍率：太晶化不改基礎能力值，乘在加總後的數值上（pasionavi：376 → 413.6）
       if (unit.tera && unit.pair.teraScale) rawA = rawA * unit.pair.teraScale / 100;
+      rawA = survivorStat(unit, sk, rawA);
       let aStage = unit.stages[sk];
       if (isCrit && aStage < 0) aStage = 0;
       let A = Math.floor(rawA * Math.round(stageMult(aStage, 0, false) * 1000) / 1000);
@@ -1027,24 +1048,29 @@
   function megaStat(u, k) {
     return Math.floor((u.base[k] + u.formFlat[k]) * u.pair.megaScale[k] / 100) - u.formFlat[k];
   }
+  function survivorStat(u, stat, value) {
+    if (stat === 'hp' || !u.lastSurvivor || u.ko) return value;
+    const passive = u.passives.find(p => p.lastSurvivorStatScale);
+    return passive ? value * passive.lastSurvivorStatScale : value;
+  }
   function unitSpeed(u, t) {
     let raw = u.base.spe;
     if (u.mega && u.pair.megaScale) raw = megaStat(u, 'spe');
     let total = raw + u.flat.spe;
     if (u.tera && u.pair.teraScale) total = total * u.pair.teraScale / 100;
-    let sp = Math.floor(total * stageMult(u.stages.spe, 0, true));
+    let sp = Math.floor(survivorStat(u, 'spe', total) * stageMult(u.stages.spe, 0, true));
     if (u.status && u.status.paralysis) sp = Math.floor(sp / 2);
     return sp;
   }
   function usLive(u, t) { return Object.keys(u.status || {}).filter(k => u.status[k] && u.status[k].until > t && u.status[k].acts > 0); }
   function gaugeRate(state) {
-    const sp = state.units.filter(Boolean).map(unitSpeed).sort((a, b) => b - a);
+    const sp = state.units.filter(alive).map(unitSpeed).sort((a, b) => b - a);
     const w = [3, 2, 1];
     let rate = 0.1 + sp.reduce((a, s, i) => a + w[i] * s, 0) / 22500;
     const ga = state.field.gaugeAccel;
     if (ga && (ga.until == null || ga.until > state.t)) rate *= 1.5;
     // 「…時招式計量槽加速Ｎ」：×[1 + Σ(N × 25%) ÷ 拍組數]
-    const us = state.units.filter(Boolean);
+    const us = state.units.filter(alive);
     let n = 0;
     for (const u of us) for (const p of u.passives) for (const g of p.gaugeAccel || []) if (checkCond(state, u, g.cond, {})) n += g.n;
     if (n) rate *= 1 + n * 0.25 / us.length;
@@ -1053,7 +1079,7 @@
     if (stuck) rate *= 1 - 0.9 * stuck / us.length;
     return rate;
   }
-  function teamSpeed(state) { return state.units.filter(Boolean).map(unitSpeed); }
+  function teamSpeed(state) { return state.units.filter(alive).map(unitSpeed); }
   function secPerBar(state) {
     if (state.cfg.secPerBar) return state.cfg.secPerBar;
     return 1 / gaugeRate(state);
@@ -1111,10 +1137,14 @@
     return '';
   }
 
-  function moveRequirementBlock(state, unit, move) {
+  function moveRequirementBlock(state, unit, move, previewWarnings) {
     if (unit.chargingMove && unit.chargingMove !== move.id) return '等待攻擊中，請再次選擇同一招式';
     if (move.lockedUntilOwnSync && !unit.open[move.id]) return '尚未開放（自己要先使出拍組招式）';
-    if (move.requires && !checkCond(state, unit, move.requires, {})) return `尚未開放（${move.requiresLabel}）`;
+    if (move.requires && !checkCond(state, unit, move.requires, {})) {
+      const reason = `尚未開放（${move.requiresLabel}）`;
+      if (!previewWarnings || move.group !== 'buddy') return reason;
+      previewWarnings.push(reason + '，已按開放後計算傷害');
+    }
     if (move.opensOnceWeather && !state.weatherSeen?.has(move.opensOnceWeather) && state.field.weather?.key !== move.opensOnceWeather) {
       return '尚未開放（需要先設定指定的天氣）';
     }
@@ -1138,7 +1168,7 @@
 
   function availableActions(state, slotIdx) {
     const u = state.units[slotIdx];
-    if (!u) return [];
+    if (!alive(u)) return [];
     const out = [];
     for (const baseMove of u.moves) {
       const m = moveInForm(u, baseMove);
@@ -1189,6 +1219,15 @@
     state.anim = null;
     const u = state.units[action.slot];
     const res = { action, t0: state.t, waits: 0, hits: [], dmg: 0, warn: [], events: null };
+    if (action.kind === 'faint' || (u && u.ko)) {
+      if (action.kind === 'faint') faintAllies(state, [action.slot]);
+      else res.warn.push('瀕死的拍組無法行動或成為目標');
+      res.t1 = state.t;
+      res.events = state.events;
+      res.foeActs = [];
+      res.after = snapshot(state);
+      return res;
+    }
     if (action.kind === 'wait') {
       const end = state.t + (action.seconds || 1);
       waitFor(state, () => end - state.t);
@@ -1202,7 +1241,8 @@
     else move = u.moves.find(m => m.id === action.moveId);
     move = moveInForm(u, move);
     if (!move) { res.warn.push('找不到這個招式'); res.t1 = state.t; res.events = []; res.after = snapshot(state); return res; }
-    const replacementBlock = moveReplacementBlock(u, move) || moveRequirementBlock(state, u, move);
+    const replacementBlock = move.target === 'ally1' && state.units[action.allyTarget]?.ko
+      ? '所選的隊友已瀕死' : moveReplacementBlock(u, move) || moveRequirementBlock(state, u, move, state.cfg.previewBuddyMoves ? res.warn : null);
     if (replacementBlock) {
       res.warn.push(replacementBlock);
       res.t1 = state.t; res.events = []; res.after = snapshot(state);
@@ -1332,7 +1372,12 @@
     if (move.onFirstHit && landed && !u.firstHitDone[move.id]) applyEffects(state, u, move.onFirstHit, ctx);
     if (move.onCrit && critHappened && landed) applyEffects(state, u, move.onCrit, ctx);
     if (landed || (!isAttack && !missed)) u.firstHitDone[move.id] = true;
-    if (move.uses) spendUse(state, u, move, ctx);
+    if (move.uses) {
+      spendUse(state, u, move, ctx);
+      if (move.restoreUseIf && checkCond(state, u, move.restoreUseIf, ctx)) {
+        applyEffects(state, u, [{ op: 'restoreUse', moveId: move.id }], ctx);
+      }
+    }
     u.casts = u.casts || {}; u.casts[move.id] = (u.casts[move.id] || 0) + 1;
     if (move.lockedUntilTeamSync || move.lockedUntilOwnSync) u.open[move.id] = false;
     if (kind === 'move' || kind === 'trainer') {
@@ -1463,7 +1508,7 @@
     opts = opts || {};
     const cfg = state.cfg;
     if (!cfg.foeActs) return;
-    const us = state.units.filter(Boolean);
+    const us = state.units.filter(alive);
     if (!us.length) return;
     let m = null, isSync = !!opts.sync;
     if (isSync) { m = e.sync; state.foeSyncCd = cfg.foeSyncCd; state.foeSyncPending = 0; }
@@ -1481,7 +1526,7 @@
     const isAttack = m.cat === '物理' || m.cat === '特殊';
     let targets = [];
     if (isSync || m.target === '全體') targets = us;
-    else if (m.target === '單體') targets = [state.units[POS_IDX[pos]] || us[0]];
+    else if (m.target === '單體') targets = [alive(state.units[POS_IDX[pos]]) ? state.units[POS_IDX[pos]] : us[0]];
     const out = [];
     const gym = state.setup.gym;
     for (const fx of (gym.enemyMoveFx && gym.enemyMoveFx[m.zh]) || []) {
@@ -1673,7 +1718,7 @@
     return {
       t: state.t, gauge: state.gauge, syncCd: state.syncCd, syncBuff: state.syncBuff, foeSyncCd: state.foeSyncCd, foeGauge: state.foeGauge,
       field: deep(state.field),
-      units: state.units.map(u => u && { stages: { ...u.stages }, upNext: { ...u.upNext }, critNext: u.critNext, seNext: u.seNext, freeNext: u.freeNext, mega: u.mega,
+      units: state.units.map(u => u && { ko: u.ko, stages: { ...u.stages }, upNext: { ...u.upNext }, critNext: u.critNext, seNext: u.seNext, freeNext: u.freeNext, mega: u.mega,
         status: usLive(u, state.t).map(k => ({ k, left: u.status[k].until !== Infinity ? Math.max(0, u.status[k].until - state.t) : null })) }),
       enemies: Object.fromEntries(Object.entries(state.enemies).map(([k, e]) => [k, {
         hp: e.hp, ko: e.ko, stages: { ...e.stages }, rebuff: { ...e.rebuff },
@@ -1718,6 +1763,6 @@
   return {
     FX_LABEL, FX_KEY, TYPE_KEYS, TYPE_ZH, STAGE_MULT, SPEED_MULT, ROLLS, ROLE, ROLE_ZH, STATUS_ZH, INTERFERENCE, RULE_ZH, CONFIG_META, DEFAULT_CONFIG, LUCKY, EX_ROLE_STATS,
     statAtLevel, stageMult, powerAtLevel, critChance, gaugeRate, foeGaugeRate, foePeek,
-    buildUnit, potentialMax, teamTheme, createBattle, calcDamage, moveInForm, targetsAllByPassive, terastallize, act, simulate, animFor, availableActions, snapshot, scoreOf, rulesFor, secPerBar, teamSpeed,
+    buildUnit, potentialMax, teamTheme, createBattle, faintAllies, survivorStat, calcDamage, moveInForm, targetsAllByPassive, terastallize, act, simulate, animFor, availableActions, snapshot, scoreOf, rulesFor, secPerBar, teamSpeed,
   };
 });

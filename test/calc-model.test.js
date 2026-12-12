@@ -434,4 +434,34 @@ t('傷害挑戰：特殊規則接到引擎；防禦和特防的下降抗性都�
   assert.ok(spdDrop > 1.25 && spdDrop < 1.35, String(spdDrop));
 });
 
+t('行動前指定隊友瀕死會觸發火夏的被動，每次重算都從原隊伍開始', () => {
+  const arezu = require('../data/pairs/10312400000');
+  const input = ctx({ pairs: { ...PAIRS, [arezu.id]: arezu },
+    team: [{ pairId: arezu.id }, { pairId: BEA }, null],
+    allies: [{}, { ko: true }, {}], actions: [{ slot: 1, key: CROSS }] });
+  const result = M.run(input);
+  assert.strictEqual(result.units[0].lastSurvivor, true);
+  assert.strictEqual(result.final.units[0].upNext.phys, 10);
+  assert.strictEqual(result.steps[0].dmg, 0);
+  input.allies[1].ko = false;
+  assert.strictEqual(M.run(input).units[0].lastSurvivor, false);
+});
+
+t('鎮魂之掃墓可直接試算，開放條件只在尚未達成時提示', () => {
+  const pair = require('../data/pairs/10312400000');
+  const input = ctx({ round: 1, rules: [], pairs: { [pair.id]: pair }, team: [{ pairId: pair.id }, null, null],
+    actions: [{ slot: 0, key: 'm6210' }] });
+  const preview = M.run(input).steps[0];
+  assert.ok(preview.dmg > 0);
+  assert.match(String(preview.warn), /超強！爆強！/);
+  const sim = E.createBattle(input);
+  const blocked = E.act(sim, { slot: 0, kind: 'move', moveId: 6210 });
+  assert.match(String(blocked.warn), /尚未開放/);
+  assert.strictEqual(blocked.hits.length, 0);
+  input.actions.unshift({ slot: 0, key: 'm13124' });
+  const unlocked = M.run(input).steps[1];
+  assert.ok(unlocked.dmg > 0);
+  assert.doesNotMatch(String(unlocked.warn), /尚未開放/);
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);

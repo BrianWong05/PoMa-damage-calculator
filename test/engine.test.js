@@ -1480,4 +1480,48 @@ t('影片校正：激鬥 惡×3 的 19 個行動，莎莉娜（2026）超級進�
   });
 });
 
+t('火夏須有隊友瀕死且只剩自己才強化；空位不計，退場不重複觸發', () => {
+  const pair = require('../data/pairs/10312400000');
+  const cell = pair.grid.find(g => g.name === '我方隊伍瀕死時拍組招式增強１０').cell;
+  const slot = { pairId: pair.id, level: 140, moveLevel: 3, grid: [cell] };
+  const ally = { pairId: 'ally' };
+  const setup = team => E.createBattle({ gym: G, leader: 'brock', round: 7, tickets: 3, team,
+    pairs: { [pair.id]: pair, ally: testPair(pair.moves[0]) } });
+  const solo = setup([slot, null, null]);
+  const damageLines = (st, move) => JSON.stringify(E.calcDamage(st, st.units[0], move, 'center').lines);
+  const soloUnit = solo.units[0];
+  assert.strictEqual(E.survivorStat(soloUnit, 'atk', 100), 100);
+  assert.doesNotMatch(damageLines(solo, pair.sync), /靈魂纏繞其身的怒氣/);
+  assert.deepStrictEqual(soloUnit.upNext, { phys: 0, spec: 0, sync: 0 });
+  const st = setup([slot, ally, ally]);
+  const u = st.units[0];
+  const use = moveId => E.act(st, { slot: 0, kind: 'move', moveId, target: 'center' });
+  const faint = slot => E.act(st, { slot, kind: 'faint' });
+  use(13124);
+  use(6210);
+  assert.strictEqual(u.uses[6210], 0);
+  faint(1);
+  assert.strictEqual(st.syncCd, 0);
+  assert.deepStrictEqual(u.upNext, { phys: 10, spec: 10, sync: 10 });
+  assert.strictEqual(E.survivorStat(u, 'spe', 100), 100);
+  assert.match(damageLines(st, pair.moves[2]), /我方1隻瀕死 ×1.5/);
+  assert.doesNotMatch(damageLines(st, pair.sync), /靈魂纏繞其身的怒氣/);
+  st.syncCd = 9;
+  faint(1);
+  assert.strictEqual(st.syncCd, 9);
+  faint(2);
+  assert.strictEqual(st.syncCd, 0);
+  for (const stat of ['atk', 'def', 'spa', 'spd', 'spe']) assert.strictEqual(E.survivorStat(u, stat, 100), 150);
+  assert.strictEqual(E.survivorStat(u, 'hp', 100), 100);
+  assert.match(damageLines(st, pair.sync), /靈魂纏繞其身的怒氣 \+90%/);
+  assert.match(damageLines(st, pair.moves[2]), /我方2隻瀕死 ×2/);
+  use(6210);
+  assert.strictEqual(u.uses[6210], 1);
+  assert.deepStrictEqual(E.availableActions(st, 1), []);
+  assert.strictEqual(E.teamSpeed(st).length, 1);
+  const simultaneous = setup([slot, ally, ally]);
+  E.faintAllies(simultaneous, [0, 1]);
+  assert.strictEqual(simultaneous.units[0].upNext.phys, 0);
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);

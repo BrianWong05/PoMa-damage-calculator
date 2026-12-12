@@ -168,7 +168,25 @@
           "min": 1
         },
         "requiresLabel": "須先使出超強！爆強！",
-        "notes": "依隊友瀕死數提高威力及依隊伍人數回復次數尚未模擬。"
+        "restoreUseIf": "multipleAllies",
+        "powerIf": [
+          {
+            "cond": {
+              "k": "faintedAllies",
+              "n": 1
+            },
+            "mult": 1.5,
+            "label": "我方1隻瀕死"
+          },
+          {
+            "cond": {
+              "k": "faintedAllies",
+              "n": 2
+            },
+            "mult": 2.0,
+            "label": "我方2隻瀕死"
+          }
+        ]
       },
       {
         "id": 13124,
@@ -231,17 +249,14 @@
         "id": 99044601,
         "name": "靈魂纏繞其身的怒氣",
         "desc": "我方隊伍中的寶可夢只有１隻時，攻擊、防禦、特攻、特防和速度會變成１．５倍。我方隊伍中的寶可夢只有１隻時，會提高招式和拍組招式的威力。",
+        "lastSurvivorStatScale": 1.5,
         "power": [
           {
-            "scope": "move",
-            "who": "allies",
-            "value": 0.1,
-            "perTag": 0.1,
-            "tag": "幽靈",
-            "cap": 0.3
+            "scope": "moveAndSync",
+            "value": 0.9,
+            "cond": "lastSurvivor"
           }
-        ],
-        "notes": "我方受傷減輕尚未模擬。"
+        ]
       },
       {
         "id": 17095901,
@@ -249,36 +264,39 @@
         "desc": "當我方隊伍的成員陷入瀕死狀態時，會分別提高自己的下次物理招式威力增強和下次特殊招式威力增強１０階段。",
         "triggers": [
           {
-            "on": "battleStart",
+            "on": "allyFainted",
             "do": [
               {
-                "op": "rebuff",
-                "who": "opps",
-                "type": "ghost",
-                "n": -1
+                "op": "upNext",
+                "cat": "phys",
+                "n": 10,
+                "who": "self"
+              },
+              {
+                "op": "upNext",
+                "cat": "spec",
+                "n": 10,
+                "who": "self"
               }
             ]
           }
-        ],
-        "notes": "我方屬性抵抗尚未模擬。"
+        ]
       },
       {
         "id": 15016209,
         "name": "我方隊伍瀕死時最多２次計數加速９",
         "desc": "當我方隊伍的成員陷入瀕死狀態時，會讓發動拍組招式所需的行動數減少９次。（多隊模式且自己陷入瀕死狀態時，會讓自己以外的任一玩家發動拍組招式所需的行動數減少９次。）此效果在對戰中最多發揮２次。",
-        "notes": "此效果尚未模擬。"
-      },
-      {
-        "id": 0,
-        "name": "",
-        "desc": "",
-        "notes": "此效果尚未模擬。"
-      },
-      {
-        "id": 0,
-        "name": "",
-        "desc": "",
-        "notes": "此效果尚未模擬。"
+        "triggers": [
+          {
+            "on": "allyFainted",
+            "do": [
+              {
+                "op": "syncCd",
+                "n": -9
+              }
+            ]
+          }
+        ]
       }
     ],
     "saPassive": null,
@@ -528,9 +546,21 @@
         "kind": "passive",
         "name": "我方隊伍瀕死時拍組招式增強１０",
         "effect": {
-          "notes": "此效果尚未模擬。"
+          "triggers": [
+            {
+              "on": "allyFainted",
+              "do": [
+                {
+                  "op": "upNext",
+                  "cat": "sync",
+                  "n": 10,
+                  "who": "self"
+                }
+              ]
+            }
+          ]
         },
-        "encoded": false,
+        "encoded": true,
         "desc": "當我方隊伍的成員陷入瀕死狀態時，會提高自己的下次拍組招式威力增強１０階段。"
       },
       {
@@ -1127,7 +1157,8 @@
       }
     ],
     "notes": [
-      "單獨在場的能力與威力加成、隊友瀕死時的被動與石盤效果、鎮魂之掃墓依瀕死數增威及依隊伍人數回復次數，尚未模擬。道館模擬使用預設招式時間。"
+      "隊友瀕死後僅剩火夏才發動靈魂纏繞其身的怒氣。",
+      "道館模擬使用預設招式時間。"
     ],
     "category": "seasonal"
   };

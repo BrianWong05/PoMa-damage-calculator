@@ -608,7 +608,7 @@ function slotCard(slot, i) {
   // 能力值
   const u = unitPreview(slot);
   if (u) {
-    const st = k => u.base[k] + u.flat[k];
+    const st = k => Math.floor(E.survivorStat(u, k, u.base[k] + u.flat[k]));
     card.append(h('div', { class: 'statline' }, ['hp', 'atk', 'spa', 'spe'].map(k => h('span', null, { hp: 'HP', atk: '攻擊', spa: '特攻', spe: '速度' }[k], ' ', h('b', null, st(k)))))) ;
     card.append(h('div', { class: 'plist' }, u.passives.filter(p => !p.fromGrid).map(p => h('div', { title: p.desc || '' }, h('b', null, p.name), p.notes ? h('span', { class: 'muted' }, '（部分未計入）') : null))));
   }
@@ -707,7 +707,7 @@ function renderRotation(P) {
       h('div', { class: 'main', onclick: () => { S.open['step' + i] = !open; render(); } },
         h('span', { class: 'no' }, i + 1),
         h('span', { class: 'clock' + (over ? ' over' : '') }, over ? '超時' : clock(st.timeLimit - s.t0)),
-        h('span', { class: 'what' }, h('span', { class: 'who' }, u ? u.name : ''), h('b', null, s.action.kind === 'wait' ? `等待 ${s.action.seconds} 秒` : s.action.kind === 'max' ? '極巨化 → ' + (s.move ? s.move.name : '') : s.action.kind === 'sync' ? '拍組招式 ' + (s.move ? s.move.name : '') : (s.move ? s.move.name : '?')), tgt ? h('span', { class: 'tg' }, tgt) : null),
+        h('span', { class: 'what' }, h('span', { class: 'who' }, u ? u.name : ''), h('b', null, s.action.kind === 'faint' ? '瀕死退場' : s.action.kind === 'wait' ? `等待 ${s.action.seconds} 秒` : s.action.kind === 'max' ? '極巨化 → ' + (s.move ? s.move.name : '') : s.action.kind === 'sync' ? '拍組招式 ' + (s.move ? s.move.name : '') : (s.move ? s.move.name : '?')), tgt ? h('span', { class: 'tg' }, tgt) : null),
         h('span', { class: 'dmg' }, s.dmg ? fmt(s.dmg) : s.hits.some(x => x.d.zero) ? h('span', { class: 'muted' }, '0') : '', h('small', null, cum ? '累計 ' + fmt(cum) : '')),
         h('span', { class: 'ops' },
           h('button', { type: 'button', title: '上移', 'aria-label': '上移', onclick: ev => { ev.stopPropagation(); moveStep(i, -1); } }, '↑'),
@@ -741,10 +741,11 @@ function renderRotation(P) {
         S.actions.push(act); S.isSample = false; update();
       } }, h('span', { class: 'n' }, a.move.name), h('small', null, sub)));
     }
+    if (u) col.append(h('button', { class: 'btn', type: 'button', disabled: u.ko, onclick: () => doAction({ slot: i, kind: 'faint' }) }, u.ko ? '已瀕死' : '瀕死退場'));
     comp.append(col);
   });
   const tseg = h('span', { class: 'seg' }); ['left', 'center', 'right'].forEach(p => tseg.append(h('button', { type: 'button', 'aria-pressed': String(S.target === p), onclick: () => { S.target = p; render(); } }, POS_ZH[p])));
-  const aseg = h('span', { class: 'seg' }); st.units.forEach((u, i) => aseg.append(h('button', { type: 'button', disabled: !u, 'aria-pressed': String(S.allyTarget === i), onclick: () => { S.allyTarget = i; render(); } }, u ? u.name : SLOT_ZH[i])));
+  const aseg = h('span', { class: 'seg' }); st.units.forEach((u, i) => aseg.append(h('button', { type: 'button', disabled: !u || u.ko, 'aria-pressed': String(S.allyTarget === i), onclick: () => { S.allyTarget = i; render(); } }, u ? u.name : SLOT_ZH[i])));
   P.append(h('div', { class: 'card' },
     h('h3', null, '加入下一步', h('small', null, '灰色按鈕表示現在還不能用，按了也會加入，並在該步顯示提醒')),
     stateBar(st, last),
@@ -802,7 +803,8 @@ function renderPlay(P) {
   const timeUp = steps.some(x => x.late) || timeLeft <= 0;
   const live = ['left', 'center', 'right'].filter(p => !st.enemies[p].ko);
   const allKo = !live.length;
-  const locked = timeUp || allKo;
+  const teamKo = st.units.some(Boolean) && !st.units.some(u => u && !u.ko);
+  const locked = timeUp || allKo || teamKo;
   const score = E.scoreOf(G, S.round, SIM.total);
   if (live.length && !live.includes(S.target)) S.target = live.includes('center') ? 'center' : live[0];
   const anim = JUST_ACTED; JUST_ACTED = false;
@@ -853,9 +855,10 @@ function renderPlay(P) {
   // 結果／紀錄
   const r = G.rounds[S.round - 1];
   const banner = allKo ? h('div', { class: 'banner' }, h('b', null, `三隻都打倒了！用時 ${clock(Math.min(st.t, st.timeLimit))}`), h('span', null, `分數 ${fmt(score)}／${r.score}`))
+    : teamKo ? h('div', { class: 'banner' }, '我方全員瀕死')
     : timeUp ? h('div', { class: 'banner' }, h('b', null, '時間到'), h('span', null, `時間內傷害 ${fmt(SIM.total)}（三隻總和的 ${pct(SIM.total, SIM.totalMax).toFixed(1)}%）・分數 ${fmt(score)}`)) : null;
   const who = s => s.action.slot != null && st.units[s.action.slot] ? st.units[s.action.slot].name : '';
-  const what = s => s.action.kind === 'wait' ? `等待 ${s.action.seconds} 秒` : s.action.kind === 'max' ? `極巨化 → ${s.move ? s.move.name : ''}` : s.action.kind === 'sync' ? `拍組招式「${s.move ? s.move.name : ''}」` : (s.move ? s.move.name : '') + (s.move && s.move.target === 'ally1' && s.action.allyTarget != null && st.units[s.action.allyTarget] ? ` → ${st.units[s.action.allyTarget].name}` : '');
+  const what = s => s.action.kind === 'faint' ? '瀕死退場' : s.action.kind === 'wait' ? `等待 ${s.action.seconds} 秒` : s.action.kind === 'max' ? `極巨化 → ${s.move ? s.move.name : ''}` : s.action.kind === 'sync' ? `拍組招式「${s.move ? s.move.name : ''}」` : (s.move ? s.move.name : '') + (s.move && s.move.target === 'ally1' && s.action.allyTarget != null && st.units[s.action.allyTarget] ? ` → ${st.units[s.action.allyTarget].name}` : '');
   const dmgText = s => s.hits.length ? s.hits.map(x => `${x.mon} ${x.d.zero ? '0' : fmt(x.dealt)}`).join('、') : '';
   const nowLine = h('div', { class: 'blog now', 'aria-live': 'polite' },
     last ? [h('b', null, `${who(last)} ${what(last)}`), last.waits > 0.05 ? h('span', { class: 'muted' }, `（先等計量槽 ${last.waits.toFixed(1)} 秒）`) : null, dmgText(last) ? '：' + dmgText(last) : '',
@@ -899,10 +902,11 @@ function renderPlay(P) {
       } }, h('span', { class: 'n' }, kind === 'sync' ? '拍組招式：' + m.name : kind === 'max' ? '極巨化：' + m.name : m.name), h('small', null, sub)));
       if (S.pending && S.pending.slot === i && S.pending.moveId === m.id) {
         box.append(h('div', { class: 'pick' }, `${m.name} 要對誰用？`,
-          h('div', { class: 'row' }, st.units.map((o, j) => o ? h('button', { class: 'btn small', type: 'button', onclick: () => doAction({ slot: i, kind: 'move', moveId: m.id, allyTarget: j }) }, o.name) : null),
+          h('div', { class: 'row' }, st.units.map((o, j) => o && !o.ko ? h('button', { class: 'btn small', type: 'button', onclick: () => doAction({ slot: i, kind: 'move', moveId: m.id, allyTarget: j }) }, o.name) : null),
             h('button', { class: 'btn small', type: 'button', onclick: () => { S.pending = null; render(); } }, '取消'))));
       }
     }
+    box.append(h('button', { class: 'btn', type: 'button', disabled: locked || u.ko, onclick: () => doAction({ slot: i, kind: 'faint' }) }, u.ko ? '已瀕死' : '瀕死退場'));
     return box;
   }));
 
@@ -1099,7 +1103,7 @@ function renderSettings(P) {
     h('li', null, '動畫秒數是估計值，最好用自己的錄影校正。開場計量槽格數也還沒有確認。'),
     h('li', null, '對手出招：行動順序中央→右→中央→左（第 1 次道館對戰小剛的錄影確認）。招式照 datamine 裡的順序輪流使出（用完次數的跳過）；錄影裡左右兩隻的前兩招符合這個順序，但中央沒有固定輪流，所以這只是近似。拍組招式倒數 6、每次對手行動（含左右）減 1，到 0 之後我方再行動一次，中央就額外使出拍組招式打我方全體，不佔行動順序。單體招式這裡假設打同一側位置的拍組。'),
     h('li', null, '對手對我方的效果：小剛中央降速度、馬志士拍組招式後麻痺、莉佳降防禦／特防、阿桔拍組招式後劇毒、娜姿 30% 混亂，加上各招式的追加效果。麻痺讓該拍組的速度在計量槽公式裡減半；畏縮／冰凍 16 秒內不能行動，計量槽也變慢；灼傷讓物理攻擊 ×0.8。石盤的「…無效」「解除異常／妨害狀態」會擋下來。'),
-    h('li', null, '不模擬：我方 HP 損失和被打倒、麻痺或混亂造成的行動失敗、命中失誤。')),
+    h('li', null, '我方瀕死時間由「瀕死退場」手動指定。目前未模擬我方 HP 損失、麻痺或混亂造成的行動失敗及命中失誤。')),
     h('h3', { style: 'margin-top:14px' }, '資料來源'),
     h('ul', { class: 'notes' },
       h('li', null, '拍組、招式、被動技能、石盤：遊戲 2.75 解包資料（官方繁中），經 ', h('a', { href: 'https://pokemon.brybry.ch/masters/', target: '_blank', rel: 'noopener' }, 'pokemon.brybry.ch'), ' 讀取。'),
