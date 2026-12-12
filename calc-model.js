@@ -149,6 +149,10 @@
    * foes／allies／field 裡沒填（null）的欄位照開場狀態，含首次上場時的被動。 */
   function run(ctx) {
     const challenge = ctx.mode === 'challenge';
+    const tower = ctx.mode === 'tower';
+    if (tower) {
+      ctx = { ...ctx, gym: ctx.towerStage, leader: 'tower', round: 1, cheer: false, rules: null, ruleSet: 0 };
+    }
     if (challenge) {
       const { weak, def, spd, rule } = ctx.challenge;
       const stats = { hp: Infinity, def, spd };
@@ -204,7 +208,7 @@
     E.faintAllies(st, alliesIn.flatMap((a, i) => a && a.ko ? [i] : []));
     const startSurvivor = st.units.map(u => !!(u && u.lastSurvivor));
     applyField(st, fieldIn);
-    if (challenge) st.cheer = false;
+    if (challenge || tower) st.cheer = false;
     for (const p of POS) {
       const f = foesIn[p] || {}, e = st.enemies[p];
       applyFoeStatus(e, f);
@@ -232,7 +236,7 @@
       const opt = opts.find(o => o.key === a.key) || opts[0] || null;
       const beforeField = readField(st);
       if (opt && a.field) applyField(st, a.field);
-      if (challenge) st.cheer = false;
+      if (challenge || tower) st.cheer = false;
       const beforeFoes = {};
       for (const p of POS) {
         const e = st.enemies[p];
@@ -270,10 +274,10 @@
     const total = dealt.left + dealt.center + dealt.right;
     const foes = Object.fromEntries(POS.map(p => {
       const e = st.enemies[p];
-      return [p, { pos: p, mon: e.mon, trainer: e.trainer, weak: e.weak, maxHp: e.maxHp, startHp: e.startHp, present: e.startHp > 0, dealt: dealt[p], hp: Math.max(0, e.startHp - dealt[p]), defDropImmune: e.defDropImmune }];
+      return [p, { pos: p, mon: e.mon, trainer: e.trainer, def: e.def, spd: e.spd, weak: e.weak, maxHp: e.maxHp, startHp: e.startHp, present: e.startHp > 0, dealt: dealt[p], hp: Math.max(0, e.startHp - dealt[p]), defDropImmune: e.defDropImmune }];
     }));
     return {
-      steps, foes, total, score: challenge ? total : E.scoreOf(ctx.gym, ctx.round, total), totalMax: POS.reduce((a, p) => a + st.enemies[p].maxHp, 0),
+      steps, foes, total, score: tower ? null : challenge ? total : E.scoreOf(ctx.gym, ctx.round, total), totalMax: POS.reduce((a, p) => a + st.enemies[p].maxHp, 0),
       base, startSurvivor, profile, units: st.units, theme: st.theme, final: E.snapshot(st), syncCd: st.syncCd, syncBuff: st.syncBuff,
       regionCount: Object.fromEntries(REGIONS.map(([, zh]) => [zh, st.units.filter(u => u && !u.ko && (u.pair.tags || []).includes(zh)).length])),
     };

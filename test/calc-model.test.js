@@ -498,4 +498,32 @@ t('行動中瀕死退場：之後的招式吃到火夏的被動，前面的行�
   assert.strictEqual(again.steps[1].dmg, M.run(input).steps[0].dmg);
 });
 
+const towers = require('../data/pasio-towers.js');
+t('柏希歐塔每層載入三個有獨立弱點及有限 HP 的對手', () => {
+  assert.strictEqual(Object.keys(towers.types).length, 18);
+  for (const type of Object.keys(towers.types)) {
+    assert.strictEqual(towers.types[type].length, 40);
+    for (let floor = 1; floor <= 40; floor++) {
+      const r = M.run(ctx({ mode: 'tower', towerStage: towers.stage(type, floor), team: [null, null, null] }));
+      for (const foe of Object.values(r.foes)) {
+        assert.ok(E.TYPE_ZH[foe.weak] && foe.mon && Number.isFinite(foe.maxHp) && foe.maxHp > 0);
+        assert.ok(foe.def > 0 && foe.spd > 0);
+      }
+    }
+  }
+});
+
+t('換層後使用塔的傷害規則、弱點及 HP，忽略道館門票和聲援', () => {
+  const run = floor => one({ mode: 'tower', towerStage: towers.stage('bug', floor), rules: ['E'], cheer: true });
+  const r = run(32);
+  assert.deepStrictEqual(r.base.rules, ['A']);
+  assert.deepStrictEqual(['left','center','right'].map(p => r.foes[p].weak), ['poison','dark','ghost']);
+  assert.strictEqual(r.base.syncBuff, 0);
+  assert.strictEqual(r.base.cheer, false);
+  assert.ok(r.total > 0);
+  assert.strictEqual(run(33).total, 0);
+  assert.strictEqual(run(34).foes.right.maxHp, 1246350);
+  assert.strictEqual(run(31).foes.center.maxHp, 378);
+});
+
 console.log(`\n${pass} passed${process.exitCode ? ', some FAILED' : ''}`);

@@ -172,7 +172,7 @@
       out[pos] = {
         pos, unit, trainer: npc.trainer, mon: npc.mon,
         maxHp: s.hp, hp: startHp, startHp,
-        def: s.def, spd: s.spd, spe: s.spe || 0, weak: leader.weakKey,
+        def: s.def, spd: s.spd, spe: s.spe || 0, weak: npc.weakKey ?? leader.weakKey,
         stages: { def: 0, spd: 0, ...(st.stages || {}) },
         // （防禦下降無效的館主，開場防禦不會是負的）
         // GvG Lv4 預設被動：防禦／特防下降抗性 5；館主自己的被動可以覆蓋
@@ -363,6 +363,7 @@
     const m = state.mech;
     if (m.physDR && round >= m.physDR) state.field.oppPhysDR = true;
     if (m.specDR && round >= m.specDR) state.field.oppSpecDR = true;
+    if (m.weather) state.field.weather = { key: m.weather, until: Infinity, byEnemy: true };
     if (m.sun && round >= m.sun) state.field.weather = { key: 'sunny', permanent: true, byEnemy: true };
     if (m.entrySpdUp && round >= m.entrySpdUp.from) {
       for (const e of Object.values(state.enemies)) if (!e.ko) e.stages.spd = clamp(e.stages.spd + m.entrySpdUp.n, -6, 6);
