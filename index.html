@@ -870,11 +870,12 @@ function themeNote(R) {
 }
 
 // ── 場上 ──
-const FIELD_ICON = { fire: 'sunny', water: 'rain' };
+const NON_ZONE_TYPES = new Set(['fire', 'water', 'electric', 'grass', 'psychic', 'stellar']);
+const isZoneType = type => Object.hasOwn(E.TYPE_ZH, type) && !NON_ZONE_TYPES.has(type);
 function fieldPicker(fk, label, accessibleLabel, value, choices, on, note) {
   const buttons = choices.map(([key, text, iconKey = key]) => {
     const base = iconKey.replace('+ex', '');
-    const icon = base && base !== 'none' ? 'field-' + (FIELD_ICON[base] || base) : null;
+    const icon = base && base !== 'none' ? 'field-' + base : null;
     return statusButton(`${fk}:${key}`, text, value === key, () => on(key), icon, iconKey.endsWith('+ex'), key === '');
   });
   const group = grp(label, h('div', { class: 'status-options', role: 'group', 'aria-label': accessibleLabel }, buttons), note);
@@ -885,8 +886,11 @@ function fieldPicker(fk, label, accessibleLabel, value, choices, on, note) {
 function fieldStrip(R) {
   const o = S.field, b = R.base;
   const note = (k, t) => (o[k] != null ? h('small', null, `開場是 ${t}`) : null);
-  const zoneOpts = [['none', '無'], ...R.profile.types.filter(t => t !== 'stellar').flatMap(t => [[t, `${E.TYPE_ZH[t]}領域`], [t + '+ex', `ＥＸ${E.TYPE_ZH[t]}領域`]])];
-  if (!zoneOpts.some(x => x[0] === b.zone)) zoneOpts.push([b.zone, `${E.TYPE_ZH[b.zone.replace('+ex', '')] || b.zone}領域`]);
+  const zoneOpts = [['none', '無'], ...R.profile.types.filter(isZoneType).flatMap(t => [[t, `${E.TYPE_ZH[t]}領域`], [t + '+ex', `ＥＸ${E.TYPE_ZH[t]}領域`]])];
+  const baseZoneType = b.zone.replace('+ex', '');
+  if (isZoneType(baseZoneType) && !zoneOpts.some(([value]) => value === b.zone)) {
+    zoneOpts.push([b.zone, `${b.zone.endsWith('+ex') ? 'ＥＸ' : ''}${E.TYPE_ZH[baseZoneType]}領域`]);
+  }
   const zoneZh = v => (zoneOpts.find(x => x[0] === v) || [0, v])[1];
   const zone = fieldPicker('field:zone', '領域', '領域', o.zone ?? b.zone, zoneOpts, v => ovSet(o, 'zone', v, b.zone), note('zone', zoneZh(b.zone)));
   const environment = (key, label, choices) => {
@@ -1146,7 +1150,7 @@ function actionField(R, s, idx) {
   return more(prefix, '出招前的場上狀態', count ? `已改 ${count} 項` : null, () => [
     h('div', { class: 'foe-fields' },
       choice('weather', '天氣', Object.entries(M.WEATHER)), choice('terrain', '場地', Object.entries(M.TERRAIN)),
-      choice('zone', '領域', [['none', '無'], ...Object.entries(E.TYPE_ZH).filter(([k]) => k !== 'stellar').flatMap(([k, t]) => [[k, t + '領域'], [k + '+ex', 'EX ' + t + '領域']])]),
+      choice('zone', '領域', [['none', '無'], ...Object.entries(E.TYPE_ZH).filter(([k]) => isZoneType(k)).flatMap(([k, t]) => [[k, t + '領域'], [k + '+ex', 'EX ' + t + '領域']])]),
       choice('syncBuff', '氣魄', Array.from({ length: 21 }, (_, i) => [i, String(i)]))),
     h('div', { class: 'line' }, S.mode === 'gym' && flag('cheer', '有聲援'), flag('oppPhysDR', '對手物理減傷'), flag('oppSpecDR', '對手特殊減傷')),
     circleList(R, o, b.circles, prefix, list => set('circles', list)), reset('circles', '鬥陣')]);
