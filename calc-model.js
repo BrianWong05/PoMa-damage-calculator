@@ -9,6 +9,12 @@
   'use strict';
 
   const POS = ['left', 'center', 'right'];
+  // PoMastersTool「傷害排名 激鬥訓練！」2026/12/12。三個中央對手的防禦與特防皆為 83。
+  const SPARRING = {
+    hop: { trainer: '赫普', mon: '鋼鎧鴉', weak: 'fire', count: 3, rule: '' },
+    n: { trainer: 'N', mon: '始祖大鳥', weak: 'water', count: 1, rule: 'I' },
+    nemona: { trainer: '妮莫', mon: '巴布土撥', weak: 'psychic', count: 3, rule: 'P80' },
+  };
   const GROUP_ZH = { move: '招式', buddy: '同步招式', trainer: '訓練家招式', item: '道具', sync: '拍組招式', max: '極巨化招式' };
   // 鬥陣：每個地區各有物理、特殊、防禦三種，強度看隊伍裡有這個地區標籤的拍組數。
   // key 跟拍組資料一樣是「地區_種類」：同一個 key 後放的取代先放的，不同 key（含同類不同地區）同時存在、倍率相乘
@@ -61,13 +67,13 @@
     return { ...converted, ...rest };
   }
 
-  function applyFoeStatus(e, overrides) {
+  function applyFoeStatus(e, overrides, rules) {
     overrides = migrateFoeStatus(overrides);
     set(overrides.def, v => { e.stages.def = e.defDropImmune && v < 0 ? 0 : v; }); set(overrides.spd, v => { e.stages.spd = v; });
     for (const t of Object.keys(overrides.rebuff || {})) set(overrides.rebuff[t], v => { e.rebuff[t] = v; });
     if (typeof overrides.brkPhys === 'boolean') e.brk.phys = overrides.brkPhys ? Infinity : 0;
     if (typeof overrides.brkSpec === 'boolean') e.brk.spec = overrides.brkSpec ? Infinity : 0;
-    applyStatus(e, overrides);
+    if (!rules.has('I')) applyStatus(e, overrides);
   }
 
   function applyStatus(unit, overrides, lasting = () => ({ until: Infinity, acts: Infinity })) {
@@ -148,15 +154,17 @@
    * }
    * foes／allies／field 裡沒填（null）的欄位照開場狀態，含首次上場時的被動。 */
   function run(ctx) {
-    const challenge = ctx.mode === 'challenge';
+    const sparring = ctx.mode === 'sparring' ? SPARRING[ctx.sparringStage] || SPARRING.hop : null;
+    const challenge = sparring ? { ...sparring, def: 83, spd: 83 } : ctx.mode === 'challenge' ? ctx.challenge : null;
     const tower = ctx.mode === 'tower';
     if (tower) {
       ctx = { ...ctx, gym: ctx.towerStage, leader: 'tower', round: 1, cheer: false, rules: null, ruleSet: 0 };
     }
     if (challenge) {
-      const { weak, def, spd, rule } = ctx.challenge;
+      const { weak, def, spd, rule } = challenge;
       const stats = { hp: Infinity, def, spd };
       const npcs = Object.fromEntries(POS.map(p => [p, { mon: '挑戰對手' }]));
+      if (sparring) npcs.center = { trainer: sparring.trainer, mon: sparring.mon };
       const gym = {
         leaders: [{ key: 'challenge', weakKey: weak, npcs, rules: [[['E', ...(rule ? [rule] : [])]]] }],
         rounds: [{ center: stats, side: stats }],
@@ -170,7 +178,7 @@
     const enemyStart = {};
     for (const p of POS) {
       const f = foesIn[p] || {};
-      enemyStart[p] = { hpPct: challenge ? (p === 'center' || ctx.challenge.count === 3 ? 100 : 0) : (f.present === false ? 0 : (f.hpPct ?? 100)), stages: { def: 0, spd: 0 }, status: [] };
+      enemyStart[p] = { hpPct: challenge ? (p === 'center' || challenge.count === 3 ? 100 : 0) : (f.present === false ? 0 : (f.hpPct ?? 100)), stages: { def: 0, spd: 0 }, status: [] };
     }
     // 對手不自己行動：引擎的「我方每 N 次行動，對手行動一次」設成 N＝Infinity，永遠輪不到
     const st = E.createBattle({
@@ -211,7 +219,7 @@
     if (challenge || tower) st.cheer = false;
     for (const p of POS) {
       const f = foesIn[p] || {}, e = st.enemies[p];
-      applyFoeStatus(e, f);
+      applyFoeStatus(e, f, st.rules);
     }
 
     // 逐筆執行
@@ -243,7 +251,7 @@
         if (!opt || e.ko || e.hp <= 0) continue;
         beforeFoes[p] = { def: e.stages.def || 0, spd: e.stages.spd || 0, rebuff: { ...e.rebuff },
           status: Object.keys(e.status), brkPhys: e.brk.phys > 0, brkSpec: e.brk.spec > 0 };
-        if (a.foes?.[p]) applyFoeStatus(e, a.foes[p]);
+        if (a.foes?.[p]) applyFoeStatus(e, a.foes[p], st.rules);
       }
       const beforeActor = opt ? {
         stages: { ...u.stages }, critNext: u.critNext, tera: teraBefore, canTera: canTera(u),
@@ -260,7 +268,7 @@
         if (typeof overrides.seNext === 'boolean') u.seNext = overrides.seNext;
       }
       st.cfg.critAssume = a.crit === '1' ? 'hit' : 'miss';
-      const res = E.act(st, opt ? { slot: a.slot, kind: opt.kind, moveId: opt.moveId, target: challenge && ctx.challenge.count === 1 ? 'center' : a.target, allyTarget: a.ally, miss: a.miss === true } : { slot: a.slot, kind: 'move', moveId: null });
+      const res = E.act(st, opt ? { slot: a.slot, kind: opt.kind, moveId: opt.moveId, target: challenge && challenge.count === 1 ? 'center' : a.target, allyTarget: a.ally, miss: a.miss === true } : { slot: a.slot, kind: 'move', moveId: null });
       still();
       const hits = {};
       for (const hh of res.hits) {
@@ -283,5 +291,5 @@
     };
   }
 
-  return { AILMENTS, migrateFoeStatus, POS, REGIONS, CIRCLE_CAT, WEATHER, TERRAIN, FAINT, actionsOf, profileOf, run };
+  return { SPARRING, AILMENTS, migrateFoeStatus, POS, REGIONS, CIRCLE_CAT, WEATHER, TERRAIN, FAINT, actionsOf, profileOf, run };
 });

@@ -449,7 +449,7 @@ function h(tag, attrs, ...kids) {
 // ── 資料和存檔 ──
 // 這一頁有自己的存檔。還沒改過任何東西時不存，所以每次打開都照對戰模擬器現在存的隊伍；改過之後才存在這台裝置上。
 const KEY = 'gym5-calc-v1', SIM_KEY = 'gym5-sim-v2';
-const DATA = ['mode', 'challenge', 'tower', 'leader', 'round', 'tickets', 'cheer', 'ruleSet', 'rules', 'seMode', 'config', 'team', 'foes', 'allies', 'field', 'actions', 'bench'];
+const DATA = ['mode', 'challenge', 'sparring', 'tower', 'leader', 'round', 'tickets', 'cheer', 'ruleSet', 'rules', 'seMode', 'config', 'team', 'foes', 'allies', 'field', 'actions', 'bench'];
 const readJSON = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } };
 const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const arr = v => (Array.isArray(v) ? v : []);
@@ -470,11 +470,15 @@ function readFoes(value) {
     return [p, { ...f, rebuff: obj(f.rebuff) }];
   }));
 }
-const currentFoes = () => S.mode === 'tower' ? S.tower.foes : S.foes;
+const currentFoes = () => S.mode === 'tower' ? S.tower.foes : S.mode === 'sparring' ? S.sparring.foes : S.foes;
 function shape(d) {
   d = obj(d);
   return {
-    mode: ['challenge', 'tower'].includes(d.mode) ? d.mode : 'gym',
+    mode: ['challenge', 'sparring', 'tower'].includes(d.mode) ? d.mode : 'gym',
+    sparring: {
+      stage: Object.hasOwn(M.SPARRING, d.sparring?.stage) ? d.sparring.stage : 'hop',
+      foes: readFoes(d.sparring?.foes),
+    },
     tower: {
       foes: readFoes(d.tower?.foes),
       type: Object.hasOwn(PasioTowers.types, d.tower?.type) ? d.tower.type : 'normal',
@@ -659,6 +663,13 @@ function rulesLine(R) {
 }
 
 // ── 對手一欄 ──
+function stageRules(label, notes, ...details) {
+  return h('section', { class: 'tower-rules', 'aria-label': label },
+    h('h3', null, notes.length ? '特殊規則' : '無特殊規則'),
+    notes.length ? h('ul', null, notes.map(note => h('li', null, note))) : null,
+    details);
+}
+
 function towerRules(R) {
   const floor = S.tower.floor;
   const notes = R.base.rules.map(c => E.RULE_ZH[c]);
@@ -667,9 +678,7 @@ function towerRules(R) {
   if (floor === 38 || floor === 39) notes.push('我方目標未受我方場地專屬效果影響時，對手拍組招式傷害為 3 倍');
   const type = E.TYPE_ZH[S.tower.type];
   const eligible = u => (u.pair.themeSkills || []).some(s => s.type === S.tower.type) || u.pair.type === S.tower.type;
-  return h('section', { class: 'tower-rules', 'aria-label': '樓層規則' },
-    h('h3', null, notes.length ? '特殊規則' : '無特殊規則'),
-    notes.length ? h('ul', null, notes.map(note => h('li', null, note))) : null,
+  return stageRules('樓層規則', notes,
     h('p', null, '限' + type + '屬性主題的拍組'),
     R.units.some(u => u && !eligible(u)) ? h('p', { role: 'status' }, '目前隊伍有未符合入場條件的拍組。') : null);
 }
@@ -679,8 +688,8 @@ function foeCard(R, p) {
   const body = [h('div', { class: 'line' }, S.mode === 'gym' && chk(`foe:${p}:present`, '在場', f.present, v => { o.present = v; }),
     h('span', { class: 'facts' }, 'HP ', h('b', null, f.maxHp === Infinity ? '∞' : fmt(f.maxHp)), '　弱點 ', h('b', null, typeLabel(f.weak))))];
   if (f.present) {
-    if (S.mode === 'tower') body.push(h('div', { class: 'facts' }, '防禦 ' + f.def + '　特防 ' + f.spd));
-    if (S.mode !== 'challenge') body.push(h('div', { class: 'rowc' }, h('span', { class: 'lab' }, '開場時的 HP %'), numIn(`foe:${p}:hp`, `${POS_ZH[p]}開場時的 HP %`, o.hpPct == null ? 100 : o.hpPct, 1, 100, v => { o.hpPct = v; }, 0.1)));
+    if (S.mode === 'tower' || S.mode === 'sparring') body.push(h('div', { class: 'facts' }, '防禦 ' + f.def + '　特防 ' + f.spd));
+    if (Number.isFinite(f.maxHp)) body.push(h('div', { class: 'rowc' }, h('span', { class: 'lab' }, '開場時的 HP %'), numIn(`foe:${p}:hp`, `${POS_ZH[p]}開場時的 HP %`, o.hpPct == null ? 100 : o.hpPct, 1, 100, v => { o.hpPct = v; }, 0.1)));
     const reb = o.rebuff;
     const changed = ['def', 'spd', 'brkPhys', 'brkSpec', 'ailment', ...E.INTERFERENCE].filter(k => o[k] != null).length + Object.keys(reb).length;
     body.push(more(`foe:${p}:start`, '開場狀態', changed ? `改了 ${changed} 項` : '照開場', () => {
@@ -704,6 +713,7 @@ function foeCard(R, p) {
           stepper(`foe:${p}:reb:${t}`, `${POS_ZH[p]}・${E.TYPE_ZH[t]}抵抗`, current, -3, 3, v => ovSet(reb, t, v, bv), { signed: true })));
       }
       rows.push(h('div', { class: 'line' }, cats.includes('phys') ? flag('brkPhys', '物理爆擊狀態') : null, cats.includes('spec') ? flag('brkSpec', '特殊爆擊狀態') : null));
+      if (R.base.rules.includes('I')) return rows;
       const ailment = b.status.find(k => M.AILMENTS.includes(k)) || '';
       rows.push(grp('異常狀態',
         ailmentPicker(`foe:${p}:ailment`, `${POS_ZH[p]}・異常狀態`, o.ailment ?? ailment, [['', '無']], v => ovSet(o, 'ailment', v, ailment)),
@@ -1072,6 +1082,8 @@ function actionFoeStatus(R, s, idx, p) {
       fields = [h('div', { class: 'status-options crit-options', role: 'group', 'aria-label': `${name}・爆擊狀態` },
         flag('brkPhys', '物理爆擊狀態', before.brkPhys),
         flag('brkSpec', '特殊爆擊狀態', before.brkSpec))];
+    } else if (R.base.rules.includes('I')) {
+      fields = [E.RULE_ZH.I];
     } else {
       const inherited = before.status.find(k => M.AILMENTS.includes(k));
       fields = [
@@ -1198,7 +1210,7 @@ function actRow(R, s, idx) {
     v => { a.slot = v; a.key = ''; delete a.boosts; delete a.actor; }, '選擇拍組');
   const mv = actionPicker(`act:${a.id}:key`, `第 ${idx + 1} 筆・招式`, o?.key, moves,
     v => { a.key = v; delete a.boosts; }, '選擇招式');
-  const tg = o && o.pickFoe ? sel(`act:${a.id}:target`, `第 ${idx + 1} 筆・目標`, S.mode === 'challenge' && S.challenge.count === 1 ? 'center' : a.target || 'center', POS.filter(p => S.mode === 'gym' || R.foes[p].present).map(p => [p, `打${POS_ZH[p]}・${R.foes[p].mon}`]), v => { a.target = v; })
+  const tg = o && o.pickFoe ? sel(`act:${a.id}:target`, `第 ${idx + 1} 筆・目標`, (S.mode === 'challenge' || S.mode === 'sparring') && !R.foes.left.present ? 'center' : a.target || 'center', POS.filter(p => S.mode === 'gym' || R.foes[p].present).map(p => [p, `打${POS_ZH[p]}・${R.foes[p].mon}`]), v => { a.target = v; })
     : o && o.pickAlly ? sel(`act:${a.id}:ally`, `第 ${idx + 1} 筆・對象`, a.ally == null ? a.slot : a.ally, [0, 1, 2].filter(i => s.alive[i]).map(i => [i, `給${R.units[i].name}`]), v => { a.ally = Number(v); }) : null;
   // 要害機率是 0% 或 100% 時勾不勾都一樣，鎖住並顯示實際結果
   const pc = Object.values(s.hits).map(x => x.pCrit);
@@ -1246,7 +1258,7 @@ function tally(R) {
     h('div', { class: 'tally-foes' }, POS.map(p => {
       const f = R.foes[p];
       if (!f.present) return h('div', { class: 'tf is-out' }, h('div', { class: 'tf-n' }, `${POS_ZH[p]} ${f.mon}`), h('div', { class: 'tf-d' }, '—'), h('div', { class: 'bar' }), h('div', { class: 'tf-r' }, '不在場'));
-      if (S.mode === 'challenge') return h('div', { class: 'tf' }, h('div', { class: 'tf-n' }, POS_ZH[p]), h('div', { class: 'tf-d' }, fmt(f.dealt)));
+      if (f.maxHp === Infinity) return h('div', { class: 'tf' }, h('div', { class: 'tf-n' }, POS_ZH[p]), h('div', { class: 'tf-d' }, fmt(f.dealt)));
       return h('div', { class: 'tf' }, h('div', { class: 'tf-n' }, `${POS_ZH[p]} ${f.mon}`), h('div', { class: 'tf-d' }, fmt(f.dealt)),
         h('div', { class: 'bar', role: 'img', 'aria-label': `剩餘 HP ${pct(f.hp / f.maxHp)}` }, h('i', { style: `width:${(f.hp / f.maxHp * 100).toFixed(2)}%` })),
         h('div', { class: 'tf-r' }, h('span', { class: 'cut' }, `打掉 ${pct(f.dealt / f.maxHp)}・`), `剩 ${pct(f.hp / f.maxHp)}`));
@@ -1274,7 +1286,7 @@ function render() {
       h('button', { type: 'button', class: 'btn', 'data-fk': 'reset', disabled: snap === freshSnap, onclick: reset }, '全部重設')));
   let R;
   try {
-    R = M.run({ mode: S.mode, challenge: S.challenge, towerStage: S.mode === 'tower' ? PasioTowers.stage(S.tower.type, S.tower.floor) : null, gym: G, pairs: PAIRS, team: S.team, leader: S.leader, round: S.round, tickets: S.round >= 4 ? S.tickets : 3, cheer: S.cheer, ruleSet: S.ruleSet, rules: S.rules, config: S.seMode ? { ...S.config, seRuleMode: S.seMode } : S.config,
+    R = M.run({ mode: S.mode, challenge: S.challenge, sparringStage: S.sparring.stage, towerStage: S.mode === 'tower' ? PasioTowers.stage(S.tower.type, S.tower.floor) : null, gym: G, pairs: PAIRS, team: S.team, leader: S.leader, round: S.round, tickets: S.round >= 4 ? S.tickets : 3, cheer: S.cheer, ruleSet: S.ruleSet, rules: S.rules, config: S.seMode ? { ...S.config, seRuleMode: S.seMode } : S.config,
       foes: currentFoes(), allies: S.allies, field: S.field, actions: S.actions });
   } catch (err) {
     // 算不出來的狀態不存檔：重新整理會回到上一次算得出來的樣子，也可以按全部重設
@@ -1291,13 +1303,18 @@ function render() {
     saveFailed ? h('p', { class: 'notice is-warn', role: 'status' }, '這個瀏覽器不讓這一頁存資料，重新整理後會回到一開始的樣子。') : null,
     h('section', { class: 'sec', 'aria-label': '對手' },
       h('div', { class: 'sec-h' }, h('h2', null, '對手'),
-        sel('battle:mode', '對戰模式', S.mode, [['gym', '道館對戰'], ['challenge', '傷害挑戰'], ['tower', '帕希歐塔']], v => { S.mode = v; S.open.foe = 'center'; }, true),
+        sel('battle:mode', '對戰模式', S.mode, [['gym', '道館對戰'], ['challenge', '傷害挑戰'], ['sparring', '激鬥訓練'], ['tower', '帕希歐塔']], v => { S.mode = v; S.open.foe = 'center'; }, true),
         S.mode === 'challenge' ? [
           actionPicker('challenge:weak', '關卡弱點', S.challenge.weak,
             E.TYPE_KEYS.slice(2).map(t => ({ value: t, name: E.TYPE_ZH[t] + '弱點', icon: () => typeIcon(t) })),
             v => { S.challenge.weak = v; }, '選擇弱點', 2),
           sel('challenge:count', '對手數量', S.challenge.count, [[1, '單體'], [3, '三體']], v => { S.challenge.count = Number(v); }, true),
           sel('challenge:rule', '傷害激鬥規則', S.challenge.rule, [['', '無特殊規則'], ...CHALLENGE_RULES.map(c => [c, E.RULE_ZH[c]])], v => { S.challenge.rule = v; }, true),
+        ] : S.mode === 'sparring' ? [
+          h('span', { class: 'sec-note' }, '2026/12/12'),
+          sel('sparring:stage', '激鬥訓練關卡', S.sparring.stage,
+            Object.entries(M.SPARRING).map(([key, stage]) => [key, stage.trainer + '＆' + stage.mon]),
+            v => { S.sparring.stage = v; S.sparring.foes = blankFoes(); S.open.foe = 'center'; }, true),
         ] : S.mode === 'tower' ? [
           actionPicker('tower:type', '屬性塔', S.tower.type,
             E.TYPE_KEYS.filter(t => Object.hasOwn(PasioTowers.types, t)).map(t => ({
@@ -1307,7 +1324,8 @@ function render() {
         ] : [sel('battle:leader', '館主', S.leader, G.leaders.map(l => [l.key, l.name]), v => { S.leader = v; S.ruleSet = 0; S.rules = null; S.foes = blankFoes(); }, true),
         sel('battle:round', '輪數', S.round, G.rounds.map(r => [r.n, r.stage]), v => { S.round = Number(v); S.ruleSet = 0; S.rules = null; }, true),
         S.round >= 4 ? sel('battle:tickets', '門票', S.tickets, G.tickets.map(t => [t.n, `${t.n} 張券・氣魄 +${t.buff}`]), v => { S.tickets = Number(v); }, true) : null]),
-      S.mode === 'challenge' ? h('p', { class: 'sec-note' }, '只有命中弱點才會造成傷害。防禦和特防被降時的下降抗性是 5。') : S.mode === 'tower' ? towerRules(R) : rulesLine(R),
+      S.mode === 'challenge' ? h('p', { class: 'sec-note' }, '只有命中弱點才會造成傷害。防禦和特防被降時的下降抗性是 5。') : S.mode === 'sparring' ? stageRules('激鬥訓練規則',
+        R.base.rules.filter(c => c !== 'E').map(c => E.RULE_ZH[c]), h('p', null, E.RULE_ZH.E)) : S.mode === 'tower' ? towerRules(R) : rulesLine(R),
       S.mode === 'challenge' && more('challenge:defenses', '防禦／特防（估值）', S.challenge.def + '／' + S.challenge.spd,
         () => h('div', { class: 'line' }, [['def', '防禦'], ['spd', '特防']].map(([k, label]) =>
           fld(label, numIn('challenge:' + k, label, S.challenge[k], 1, 9999, v => { S.challenge[k] = v; }))))),
