@@ -622,6 +622,26 @@ t('主題技能：全隊的部分加進能力值，屬性主題只在用那個�
   const hop = st.units[0];
   const hopMove = { id: 9, name: 'x', group: 'move', type: 'fighting', cat: 'phys', power: 50, acc: 100, gauge: 2, target: 'opp1' };
   assert.strictEqual(rawA(st, hop, hopMove), hop.base.atk + hop.flat.atk + 48);
+  // 卡片上的能力值不含主題技能，所以算式要列出每一個加到這一招的主題
+  const atkLine = move => E.calcDamage(st, bea, move, 'center').lines.find(l => l[0] === '攻擊方')[1];
+  assert.match(atkLine(fight), /（含主題技能 伽勒爾 \+12、格鬥 \+48、道館館主 \+8）/);
+  assert.match(atkLine({ ...fight, type: 'normal' }), /（含主題技能 伽勒爾 \+12、道館館主 \+8）/);
+});
+
+// 遊戲「隊伍裝備」畫面（2026-12-12 截圖）＝Lv 200＋潛力＋EX 體系＋裝備，不含石盤和主題技能；計算器卡片顯示的是 base＋formFlat
+t('卡片能力值＝遊戲隊伍裝備畫面，石盤和主題技能列在算式的攻擊方', () => {
+  const ids = ['10012900000', '10365000000', '10250800000'];   // 阿爾套裝可爾妮、赤紅（１９９６）、彩豆
+  const gear = { hp: 75, atk: 95, def: 50, spa: 75, spd: 15 };
+  const st = E.createBattle({ gym: G, leader: 'brock', round: 1, tickets: 3, pairs: Object.fromEntries(ids.map(id => [id, realPair(id)])), team: [
+    { pairId: ids[0], level: 200, ex6: true, exRole: true, extra: gear },
+    { pairId: ids[1], level: 200, ex6: true, exRole: true },
+    { pairId: ids[2], level: 200, sa: 5, ex6: true, exRole: true, extra: gear, grid: [1025080001, 1025080049] },
+  ] });
+  const game = [[1076, 543, 538, 523, 503, 478], [1023, 448, 274, 484, 275, 483], [1154, 786, 348, 600, 325, 527]];
+  st.units.forEach((u, i) => assert.deepStrictEqual(['hp', 'atk', 'def', 'spa', 'spd', 'spe'].map(k => u.base[k] + u.formFlat[k]), game[i]));
+  const bea = st.units[2], fight = bea.moves.find(m => m.type === 'fighting' && m.cat === 'phys' && m.power);
+  const line = E.calcDamage(st, bea, fight, 'center').lines.find(l => l[0] === '攻擊方')[1];
+  assert.match(line, /^攻擊 867（含石盤 \+15、主題技能 格鬥 \+48、道館館主 \+8、鬥志昂揚 \+10）/);
 });
 
 t('赤紅（１９９６）：同步招式換招、全體命中、電氣場地和關都鬥陣', () => {

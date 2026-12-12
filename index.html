@@ -787,8 +787,9 @@ function allyCard(R, i) {
     onSelect: id => { setPair(i, id); focusNext = fk; render(); },
   })) : null;
   if (!u) return h('article', { class: 'unit card is-out', 'aria-label': `我方${SLOT_ZH[i]}` }, unitHead('ally', i, SLOT_ZH[i], '空位', '', open), open ? h('div', { class: 'unit-b' }, pairSel) : null);
-  // 卡片顯示開場數值：行動中才退場造成的「只剩自己」加成不算進來
-  const stat = k => Math.floor(R.startSurvivor[i] ? E.survivorStat(u, k, u.base[k] + u.flat[k]) : u.base[k] + u.flat[k]);
+  // 卡片顯示遊戲「隊伍裝備」畫面的數值（Lv＋潛力＋EX 體系＋裝備）：石盤和主題技能不算（算式的「攻擊方」會列出來），
+  // 行動中才退場造成的「只剩自己」加成也不算進來
+  const stat = k => { const v = u.base[k] + u.formFlat[k]; return Math.floor(R.startSurvivor[i] ? E.survivorStat(u, k, v) : v); };
   const mine = M.actionsOf(u).filter(x => x.attack);
   const phys = mine.some(x => x.move.cat === 'phys'), spec = mine.some(x => x.move.cat === 'spec');
   const set = (k, v) => { slot[k] = v; };
@@ -866,7 +867,7 @@ function themeNote(R) {
   const list = R.theme.active.map(a => `${a.tag}（${a.pairs} 對）` + [
     a.atk ? `${a.type ? E.TYPE_ZH[a.type] + '屬性攻擊時' : ''}攻擊和特攻 +${a.atk}` : '', a.spe ? `速度 +${a.spe}` : '', a.hp ? `HP +${a.hp}` : '',
   ].filter(Boolean).join('、'));
-  return h('p', { class: 'note' }, h('b', null, '主題技能'), '　', list.length ? list.join('；') + '。已經算進能力值和傷害。' : '這一隊沒有 2 對以上相同的主題。');
+  return h('p', { class: 'note' }, h('b', null, '主題技能'), '　', list.length ? list.join('；') + '。上面的能力值跟遊戲隊伍裝備畫面一樣，不含主題技能和石盤，計算時會自動加上。' : '這一隊沒有 2 對以上相同的主題。');
 }
 
 // ── 場上 ──

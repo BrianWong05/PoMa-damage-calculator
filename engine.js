@@ -949,7 +949,7 @@
       if (isCrit && dStage > 0) dStage = 0;
       const mit = e.mit[dk];
       const D = Math.max(1, Math.floor(e[dk] * Math.round(stageMult(dStage, mit, false) * 1000) / 1000));
-      return { A, D, rawA, aStage, dStage, mit, sk, dk, themeType };
+      return { A, D, rawA, aStage, dStage, mit, sk, dk };
     }
 
     function multFor(isCrit) {
@@ -1028,7 +1028,12 @@
     L('威力加算區', show.pw.b.parts.length ? show.pw.b.parts.join('、') + `＝+${Math.round(show.pw.b.add * 100)}%` : '無');
     if (show.pw.modParts.length) L('招式條件', show.pw.modParts.join('、'));
     L('最終威力', fmt(show.pw.p));
-    L('攻擊方', `${show.st.sk === 'atk' ? '攻擊' : '特攻'} ${show.st.rawA}${show.st.themeType ? `（含${TYPE_ZH[type]}主題技能 +${show.st.themeType}）` : ''}${show.st.aStage ? `，${show.st.aStage > 0 ? '+' : ''}${show.st.aStage} 階` : ''} → ${show.st.A}`);
+    // 卡片上的能力值＝遊戲隊伍裝備畫面（不含石盤和主題技能），這裡列出石盤能力格和加到這一招的每一個主題（全隊的，加上跟這一招同屬性的）
+    const themeAll = (state.theme && state.theme.all[show.st.sk]) || 0;
+    const gridA = unit.flat[show.st.sk] - unit.formFlat[show.st.sk] - themeAll;
+    const themeParts = state.theme ? state.theme.active.filter(a => a.atk && (!a.type || a.type === fieldType)).map(a => `${a.tag} +${a.atk}`) : [];
+    const addParts = [gridA ? `石盤 +${gridA}` : '', themeParts.length ? `主題技能 ${themeParts.join('、')}` : ''].filter(Boolean);
+    L('攻擊方', `${show.st.sk === 'atk' ? '攻擊' : '特攻'} ${show.st.rawA}${addParts.length ? `（含${addParts.join('、')}）` : ''}${show.st.aStage ? `，${show.st.aStage > 0 ? '+' : ''}${show.st.aStage} 階` : ''} → ${show.st.A}`);
     L('防禦方', `${show.st.dk === 'def' ? '防禦' : '特防'} ${e[show.st.dk]}${show.st.dStage ? `，${show.st.dStage > 0 ? '+' : ''}${show.st.dStage} 階${show.st.dStage < 0 && show.st.mit ? `（下降抗性 ${show.st.mit}）` : ''}` : ''} → ${show.st.D}`);
     L('倍率', show.mu.parts.length ? show.mu.parts.join('、') + `＝×${+show.mu.m.toFixed(3)}` : '×1');
     if (show.capped) L('單發傷害上限', fmt(DAMAGE_CAP));
