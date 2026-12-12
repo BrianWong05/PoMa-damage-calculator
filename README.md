@@ -18,7 +18,7 @@
 | --- | --- |
 | 道館對戰 | 選擇館主與輪數，調整對戰規則。 |
 | 傷害挑戰 | 設定對手的防禦、特防與傷害激鬥規則。 |
-| 柏希歐塔 | 選擇屬性塔與樓層，載入該層的對手與數值。 |
+| 帕希歐塔 | 選擇屬性塔與樓層，載入該層的對手與數值。 |
 
 拍組與招式效果以專案已收錄的資料為準。
 
@@ -40,7 +40,7 @@ python3 -m http.server 8000
 | [`calc-model.js`](calc-model.js) | 傷害計算頁的計算層 |
 | [`team-io.js`](team-io.js) | 隊伍代碼與 PoMaTools 分享連結處理 |
 | [`data/gym5.js`](data/gym5.js) | 第 5 次帕希歐道館對戰資料 |
-| [`data/pasio-towers.js`](data/pasio-towers.js) | 柏希歐塔各屬性塔的樓層、對手與數值 |
+| [`data/pasio-towers.js`](data/pasio-towers.js) | 帕希歐塔各屬性塔的樓層、對手與數值 |
 | [`data/pairs/`](data/pairs/) | 拍組數值、招式、被動與石盤資料 |
 
 新增拍組時，請參考[新增拍組指南](data/pairs/ADDING-A-PAIR.md)與[資料格式](data/pairs/FORMAT.md)。

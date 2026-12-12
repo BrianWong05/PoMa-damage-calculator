@@ -499,7 +499,7 @@ t('行動中瀕死退場：之後的招式吃到火夏的被動，前面的行�
 });
 
 const towers = require('../data/pasio-towers.js');
-t('柏希歐塔每層載入三個有獨立弱點及有限 HP 的對手', () => {
+t('帕希歐塔每層載入三個有獨立弱點及有限 HP 的對手', () => {
   assert.strictEqual(Object.keys(towers.types).length, 18);
   for (const type of Object.keys(towers.types)) {
     assert.strictEqual(towers.types[type].length, 40);

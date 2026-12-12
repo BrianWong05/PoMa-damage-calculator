@@ -40,6 +40,11 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: var(--text-d
 .sec-h h2 { min-width: 0; margin-inline-end: var(--space-2xs); font-family: var(--font-display); font-weight: 400; font-size: var(--text-xl); overflow-wrap: anywhere; }
 .sec-note { font-size: var(--text-sm); color: var(--color-muted); }
 .rules { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2xs); margin-bottom: var(--space-2xs); font-size: var(--text-sm); color: var(--color-muted); }
+.tower-rules { margin-block: var(--space-xs); padding: var(--space-xs) var(--space-sm); border-inline-start: 4px solid var(--color-accent); border-radius: var(--radius-row); background: var(--color-card); color: var(--color-ink); }
+.tower-rules h3 { margin: 0; color: var(--color-accent); font-size: var(--text-base); }
+.tower-rules ul { margin: var(--space-3xs) 0 0; padding-inline-start: 1.4em; font-size: 1.125rem; font-weight: 650; line-height: 1.6; }
+.tower-rules p { margin: var(--space-3xs) 0 0; font-size: var(--text-md); }
+.tower-rules [role="status"] { color: var(--color-warn); }
 .rules .btn { gap: var(--space-2xs); padding-inline: var(--space-xs); font-size: var(--text-sm); }
 .rules .btn span { font-size: var(--text-xs); color: var(--color-muted); }
 .rules .seg { flex: 0 0 6rem; background: var(--color-card); }
@@ -662,9 +667,11 @@ function towerRules(R) {
   if (floor === 38 || floor === 39) notes.push('我方目標未受我方場地專屬效果影響時，對手拍組招式傷害為 3 倍');
   const type = E.TYPE_ZH[S.tower.type];
   const eligible = u => (u.pair.themeSkills || []).some(s => s.type === S.tower.type) || u.pair.type === S.tower.type;
-  return h('div', { class: 'rules' }, notes.length ? notes.join('。') : '無特殊規則',
-    h('small', null, '限' + type + '屬性主題的拍組'),
-    R.units.some(u => u && !eligible(u)) ? h('span', { role: 'status' }, '目前隊伍有未符合入場條件的拍組。') : null);
+  return h('section', { class: 'tower-rules', 'aria-label': '樓層規則' },
+    h('h3', null, notes.length ? '特殊規則' : '無特殊規則'),
+    notes.length ? h('ul', null, notes.map(note => h('li', null, note))) : null,
+    h('p', null, '限' + type + '屬性主題的拍組'),
+    R.units.some(u => u && !eligible(u)) ? h('p', { role: 'status' }, '目前隊伍有未符合入場條件的拍組。') : null);
 }
 function foeCard(R, p) {
   const f = R.foes[p], o = currentFoes()[p], b = R.base.foes[p], cats = R.profile.cats;
@@ -1284,7 +1291,7 @@ function render() {
     saveFailed ? h('p', { class: 'notice is-warn', role: 'status' }, '這個瀏覽器不讓這一頁存資料，重新整理後會回到一開始的樣子。') : null,
     h('section', { class: 'sec', 'aria-label': '對手' },
       h('div', { class: 'sec-h' }, h('h2', null, '對手'),
-        sel('battle:mode', '對戰模式', S.mode, [['gym', '道館對戰'], ['challenge', '傷害挑戰'], ['tower', '柏希歐塔']], v => { S.mode = v; S.open.foe = 'center'; }, true),
+        sel('battle:mode', '對戰模式', S.mode, [['gym', '道館對戰'], ['challenge', '傷害挑戰'], ['tower', '帕希歐塔']], v => { S.mode = v; S.open.foe = 'center'; }, true),
         S.mode === 'challenge' ? [
           actionPicker('challenge:weak', '關卡弱點', S.challenge.weak,
             E.TYPE_KEYS.slice(2).map(t => ({ value: t, name: E.TYPE_ZH[t] + '弱點', icon: () => typeIcon(t) })),
